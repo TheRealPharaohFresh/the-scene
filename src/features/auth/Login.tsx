@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { LoginButton, RegisterButton } from "../../components/ui/Button";
+import { LoginButton } from "../../components/ui/Button";
 import { useNavigate } from "react-router-dom";
 import { loginUser, sendPasswordReset } from "./authService";
+import { Link } from "react-router-dom";
+import "./auth.css";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -57,43 +59,29 @@ export default function Login() {
       setSendingReset(false);
     }
   };
-  const handleRegisterRedirect = () => {
-    navigate("/register");
-  };
-
   return (
-    <div
-      style={{
-        minHeight: "100dvh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 23,
-        background:
-          "linear-gradient(135deg, #050408 0%, #7727E9 45%, #F7326D 100%)",
-        color: "#F5F4F2",
-      }}
-    >
-      <div
-        style={{
-          width: "100%",
-          maxWidth: 420,
-          padding: "32px 28px",
-          borderRadius: 24,
-          background: "rgba(255, 255, 255, 0.12)",
-          backdropFilter: "blur(14px)",
-          WebkitBackdropFilter: "blur(14px)",
-          boxShadow: "0 20px 45px rgba(0, 0, 0, 0.35)",
-          border: "1px solid rgba(245, 244, 242, 0.22)",
-        }}
-      >
-        <h1 style={{ margin: "0 0 8px", fontSize: 32, fontWeight: 800 }}>
-          Login
-        </h1>
-        <p style={{ margin: "0 0 20px", color: "#F5F4F2", opacity: 0.9 }}>
-          Welcome back.
+    <div className="auth-page">
+      <aside className="auth-story">
+        <Link className="auth-story__brand" to="/login">
+          <span className="auth-story__mark" aria-hidden="true">S</span>
+          THE SCENE
+        </Link>
+        <div className="auth-story__content">
+          <p className="auth-story__eyebrow">A home for the ones who make it</p>
+          <h2 className="auth-story__headline">Your next story starts <span>together.</span></h2>
+          <p className="auth-story__description">
+            Find your people, build your network, and make room for what comes next.
+          </p>
+        </div>
+        <p className="auth-story__footer">CREATIVITY IS BETTER IN COMPANY</p>
+      </aside>
+      <section className="auth-card" aria-labelledby="login-heading">
+        <p className="auth-card__eyebrow">Welcome back</p>
+        <h1 id="login-heading">Sign in</h1>
+        <p className="auth-card__intro">
+          Pick up where your creative circle left off.
         </p>
-        <form onSubmit={handleLogin}>
+        <form className="auth-form" onSubmit={handleLogin}>
           <input
             type="email"
             value={email}
@@ -102,17 +90,7 @@ export default function Login() {
             aria-label="Email"
             autoComplete="email"
             required
-            style={{
-              display: "block",
-              width: "100%",
-              marginBottom: 18,
-              padding: "12px 14px",
-              borderRadius: 12,
-              border: "1px solid rgba(245, 244, 242, 0.25)",
-              background: "rgba(5, 4, 8, 0.45)",
-              color: "#F5F4F2",
-              outline: "none",
-            }}
+            className="auth-input"
           />
           <input
             type="password"
@@ -122,49 +100,23 @@ export default function Login() {
             aria-label="Password"
             autoComplete="current-password"
             required
-            style={{
-              display: "block",
-              width: "100%",
-              marginBottom: 18,
-              padding: "12px 14px",
-              borderRadius: 12,
-              border: "1px solid rgba(245, 244, 242, 0.25)",
-              background: "rgba(5, 4, 8, 0.45)",
-              color: "#F5F4F2",
-              outline: "none",
-            }}
+            className="auth-input"
           />
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 12,
-              marginTop: 8,
-            }}
-          >
+          <div className="auth-form__actions">
             <LoginButton disabled={submitting}>{submitting ? "Signing in..." : "Login"}</LoginButton>
-            <RegisterButton onClick={handleRegisterRedirect} />
           </div>
         </form>
 
         <button
+          className="auth-forgot"
           type="button"
           onClick={() => setShowForgotPassword((prev) => !prev)}
-          style={{
-            marginTop: 16,
-            background: "transparent",
-            color: "#F5F4F2",
-            padding: 0,
-            cursor: "pointer",
-            border: "none",
-            textDecoration: "underline",
-          }}
         >
           Forgot password?
         </button>
 
         {showForgotPassword ? (
-          <form onSubmit={handleForgotPassword} style={{ marginTop: 12 }}>
+          <form className="auth-form auth-form--reset" onSubmit={handleForgotPassword}>
             <input
               type="email"
               value={resetEmail}
@@ -173,28 +125,11 @@ export default function Login() {
               aria-label="Email for password reset"
               autoComplete="email"
               required
-              style={{
-                display: "block",
-                width: "100%",
-                marginBottom: 8,
-                padding: "12px 14px",
-                borderRadius: 12,
-                border: "1px solid rgba(245, 244, 242, 0.25)",
-                background: "rgba(5, 4, 8, 0.45)",
-                color: "#F5F4F2",
-                outline: "none",
-              }}
+              className="auth-input"
             />
             <button
               type="submit"
               disabled={sendingReset}
-              style={{
-                padding: "8px 12px",
-                borderRadius: 999,
-                background: "linear-gradient(90deg, #F7326D 0%, #7727E9 100%)",
-                color: "#F5F4F2",
-                border: "none",
-              }}
             >
               {sendingReset ? "Sending..." : "Send reset link"}
             </button>
@@ -202,12 +137,13 @@ export default function Login() {
         ) : null}
 
         {error ? (
-          <p role="alert" style={{ color: "#F7326D", marginTop: 12 }}>{error}</p>
+          <p role="alert" className="auth-feedback">{error}</p>
         ) : null}
         {resetMessage ? (
-          <p style={{ color: "#F5F4F2", marginTop: 12 }}>{resetMessage}</p>
+          <p role="status" className="auth-feedback auth-feedback--success">{resetMessage}</p>
         ) : null}
-      </div>
+        <p className="auth-card__footer">New to The Scene? <Link to="/register">Create an account</Link></p>
+      </section>
     </div>
   );
 }

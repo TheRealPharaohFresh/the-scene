@@ -7,10 +7,6 @@
   --button-transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
 
-body {
-  background: #050408;
-}
-
 button {
   font-family: inherit;
   border: none;

@@ -7,12 +7,13 @@ import {
   type Listing,
 } from "../../services/opportunities";
 import { ReportButton, Shell } from "./ui";
-import { buttonStyle, cardStyle, formatDate, inputStyle } from "./styles";
+import { buttonStyle, formatDate } from "./styles";
 
 export default function Opportunities() {
   const navigate = useNavigate();
   const [listings, setListings] = useState<Listing[]>([]);
   const [category, setCategory] = useState("");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -38,36 +39,84 @@ export default function Opportunities() {
     };
   }, [attempt]);
 
-  const visible = category ? listings.filter((item) => item.category === category) : listings;
+  const query = search.trim().toLowerCase();
+  const visible = listings.filter((item) => {
+    if (category && item.category !== category) return false;
+    if (!query) return true;
+    return [item.title, item.businessName, item.description, item.category, item.location, item.compensation]
+      .join(" ")
+      .toLowerCase()
+      .includes(query);
+  });
 
   return (
     <Shell title="Opportunities" active="jobs">
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <select
-          aria-label="Filter by category"
-          value={category}
-          onChange={(event) => setCategory(event.target.value)}
-          style={{ ...inputStyle, flex: 1, minWidth: 140 }}
-        >
-          <option value="">All categories</option>
-          {LISTING_CATEGORIES.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </select>
-        <button type="button" style={buttonStyle} onClick={() => navigate("/business")}>
-          For businesses
-        </button>
-        {admin && (
-          <button type="button" style={buttonStyle} onClick={() => navigate("/admin")}>
-            Admin
+      <section className="opportunity-hero">
+        <div className="opportunity-hero__copy">
+          <p className="scene-eyebrow">MAKE YOUR NEXT MOVE</p>
+          <h2>Find the work that moves your story forward.</h2>
+          <p>Discover opportunities from across the entertainment world, curated for the people who make it happen.</p>
+          <div className="opportunity-hero__actions">
+            <button type="button" style={buttonStyle} onClick={() => navigate("/business")}>
+              For businesses
+            </button>
+            {admin && (
+              <button type="button" style={buttonStyle} onClick={() => navigate("/admin")}>
+                Admin review
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="opportunity-hero__art" aria-hidden="true">
+          <span className="opportunity-hero__art-label">THE SCENE / OPEN CALL</span>
+          <span className="opportunity-hero__art-title">Your next chapter starts here.</span>
+        </div>
+      </section>
+      <label className="opportunity-search">
+        <span className="opportunity-search__icon" aria-hidden="true">⌕</span>
+        <input
+          type="search"
+          aria-label="Search opportunities"
+          placeholder="Search roles, companies, locations..."
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </label>
+      <section className="opportunity-browse" aria-label="Browse opportunities">
+        <div className="opportunity-browse__header">
+          <div>
+            <h2>Open calls</h2>
+            <p>Find a project, a role, or your next creative connection.</p>
+          </div>
+          <p aria-live="polite">
+            {loading ? "Finding opportunities…" : `${visible.length} ${visible.length === 1 ? "opportunity" : "opportunities"}`}
+          </p>
+        </div>
+        <div className="opportunity-filters" aria-label="Filter by category">
+          <button
+            type="button"
+            className="opportunity-filter"
+            aria-pressed={!category}
+            onClick={() => setCategory("")}
+          >
+            All
           </button>
-        )}
-      </div>
-      <p style={{ margin: 0, fontSize: 12, opacity: 0.75 }}>
-        Every listing is reviewed before it appears, but be careful: never pay to apply, and report anything that
-        looks like a scam.
+          {LISTING_CATEGORIES.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className="opportunity-filter"
+              aria-pressed={category === item}
+              onClick={() => setCategory(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+      </section>
+      <p className="opportunity-safety">
+        <span aria-hidden="true">✦</span>
+        Every listing is reviewed before it appears. Never pay to apply, and report anything suspicious.
       </p>
       {loading && <p role="status">Loading opportunities…</p>}
       {error && (
@@ -87,31 +136,50 @@ export default function Opportunities() {
         </div>
       )}
       {!loading && !error && visible.length === 0 && (
-        <p style={{ opacity: 0.8 }}>No opportunities posted yet. Check back soon.</p>
+        <div className="opportunity-empty" role="status">
+          <h3>{listings.length ? "No opportunities match that search." : "The next opportunity is yours to find."}</h3>
+          <p>{listings.length ? "Try another keyword or category." : "There are no open calls just yet. Check back soon."}</p>
+          {listings.length > 0 && (search || category) && (
+            <button type="button" style={buttonStyle} onClick={() => { setSearch(""); setCategory(""); }}>
+              Clear filters
+            </button>
+          )}
+        </div>
       )}
-      {visible.map((item) => {
-        const open = openId === item.id;
-        return (
-          <article key={item.id} style={cardStyle}>
-            <div style={{ fontSize: 12, opacity: 0.75 }}>
-              {item.category} · {formatDate(item.createdAt)}
-            </div>
-            <h2 style={{ margin: 0, fontSize: 17 }}>{item.title}</h2>
-            <div style={{ fontSize: 14 }}>
-              {item.businessName}
-              {item.location ? ` · ${item.location}` : ""}
-            </div>
-            {item.compensation && <div style={{ fontSize: 14 }}>Pay: {item.compensation}</div>}
-            {open && <p style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: 14 }}>{item.description}</p>}
-            <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-              <button type="button" style={buttonStyle} onClick={() => setOpenId(open ? null : item.id)}>
-                {open ? "Hide details" : "View details"}
-              </button>
-              <ReportButton targetType="listing" targetPath={`listings/${item.id}`} />
-            </div>
-          </article>
-        );
-      })}
+      {!loading && !error && visible.length > 0 && (
+        <div className="opportunity-grid">
+          {visible.map((item) => {
+            const open = openId === item.id;
+            const monogram = item.businessName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+            return (
+              <article key={item.id} className="opportunity-card">
+                <div className="opportunity-card__top">
+                  <span className="opportunity-card__category">{item.category}</span>
+                  <span className="opportunity-card__date">{formatDate(item.createdAt)}</span>
+                </div>
+                <h3 className="opportunity-card__title">{item.title}</h3>
+                <div className="opportunity-card__company">
+                  <span className="opportunity-card__monogram" aria-hidden="true">{monogram || "S"}</span>
+                  <span>{item.businessName}</span>
+                </div>
+                <p className={`opportunity-card__description${open ? "" : " opportunity-card__description--clamped"}`}>
+                  {item.description}
+                </p>
+                <div className="opportunity-card__meta">
+                  {item.location && <span><span aria-hidden="true">⌖</span>{item.location}</span>}
+                  {item.compensation && <span className="opportunity-card__pay">{item.compensation}</span>}
+                </div>
+                <div className="opportunity-card__actions">
+                  <button type="button" style={buttonStyle} onClick={() => setOpenId(open ? null : item.id)}>
+                    {open ? "Show less" : "Read details"}
+                  </button>
+                  <ReportButton targetType="listing" targetPath={`listings/${item.id}`} />
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </Shell>
   );
 }

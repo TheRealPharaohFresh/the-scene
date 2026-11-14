@@ -20,31 +20,6 @@ const TOP_UP_AT = 2;
 
 type SearchRequest = { filters: DiscoveryFilters; cursor: DiscoveryCursor | null; id: number };
 
-const pillButton = {
-  borderRadius: 999,
-  border: "1px solid rgba(245,244,242,0.25)",
-  padding: "10px 18px",
-  background: "rgba(255,255,255,0.08)",
-  color: "#F5F4F2",
-  cursor: "pointer",
-  fontSize: 14,
-} as const;
-
-const actionButton = (color: string) =>
-  ({
-    width: 68,
-    height: 68,
-    borderRadius: "50%",
-    border: `2px solid ${color}`,
-    background: "rgba(5,4,8,0.55)",
-    color,
-    fontSize: 30,
-    lineHeight: 1,
-    cursor: "pointer",
-    display: "grid",
-    placeItems: "center",
-  }) as const;
-
 export default function Discover() {
   const navigate = useNavigate();
   const [queue, setQueue] = useState<PublicProfile[]>([]);
@@ -155,53 +130,36 @@ export default function Discover() {
   });
 
   return (
-    <div
-      style={{
-        minHeight: "100dvh",
-        display: "flex",
-        flexDirection: "column",
-        background: "linear-gradient(135deg, #050408 0%, #3b1590 45%, #8f1d4d 100%)",
-        color: "#F5F4F2",
-      }}
-    >
-      <header
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          padding: "calc(14px + env(safe-area-inset-top)) 20px 14px",
-          maxWidth: 520,
-          width: "100%",
-          margin: "0 auto",
-          boxSizing: "border-box",
-        }}
-      >
-        <h1 style={{ margin: 0, fontSize: 22, letterSpacing: 0.5 }}>The Scene</h1>
-        <button
-          type="button"
-          style={pillButton}
-          aria-expanded={showFilters}
-          onClick={() => setShowFilters((open) => !open)}
-        >
-          Filters
-        </button>
+    <div className="discover-page">
+      <BottomNav active="discover" onError={setNotice} />
+      <header className="discover-header">
+        <p className="discover-header__eyebrow">YOUR CREATIVE NETWORK</p>
+        <h1>Discover</h1>
       </header>
 
-      <main
-        style={{
-          flex: 1,
-          width: "100%",
-          maxWidth: 520,
-          margin: "0 auto",
-          padding: "0 20px 16px",
-          boxSizing: "border-box",
-          display: "grid",
-          gridTemplateRows: "auto 1fr auto",
-          gap: 16,
-        }}
-      >
-        {showFilters ? (
-          <section aria-label="Filters" style={{ gridRow: 1 }}>
+      <main className="discover-layout">
+        <aside className="discover-intro">
+          <span className="discover-intro__label">Meet the next person in your story</span>
+          <h2>Find your next <span>collaborator.</span></h2>
+          <p className="discover-intro__copy">
+            A director for your short. A co-writer for the late-night idea. Your people are out there.
+          </p>
+          <button
+            type="button"
+            className="discover-filter-toggle"
+            aria-expanded={showFilters}
+            aria-controls="discover-filters"
+            onClick={() => setShowFilters((open) => !open)}
+          >
+            <span aria-hidden="true">⌕</span>
+            {showFilters ? "Hide filters" : "Tune your discovery"}
+          </button>
+          <section
+            id="discover-filters"
+            className="discover-filter-panel"
+            aria-label="Discovery filters"
+            hidden={!showFilters}
+          >
             <Filters
               filters={request.filters}
               onChange={(next) => {
@@ -210,92 +168,99 @@ export default function Discover() {
               }}
             />
           </section>
-        ) : null}
-
-        <div style={{ position: "relative", minHeight: 360, maxHeight: 620, gridRow: 2 }}>
-          {queue[1] ? (
-            <div style={{ position: "absolute", inset: 0, transform: "scale(0.95) translateY(14px)", opacity: 0.6 }}>
-              <SwipeCard key={queue[1].userId} profile={queue[1]} interactive={false} exiting={null} onSwipe={() => undefined} />
-            </div>
-          ) : null}
-          {top ? (
-            <SwipeCard
-              key={top.userId}
-              profile={top}
-              interactive
-              exiting={exiting}
-              onSwipe={decide}
-              onOpen={() => navigate(`/members/${top.userId}`)}
-            />
-          ) : (
-            <div
-              role={error ? "alert" : "status"}
-              style={{
-                position: "absolute",
-                inset: 0,
-                borderRadius: 28,
-                display: "grid",
-                placeContent: "center",
-                justifyItems: "center",
-                gap: 14,
-                textAlign: "center",
-                padding: 24,
-                background: "rgba(255,255,255,0.08)",
-                border: "1px solid rgba(245,244,242,0.16)",
-              }}
-            >
-              {loading ? (
-                <p style={{ margin: 0 }}>Finding creatives…</p>
-              ) : error ? (
-                <>
-                  <p style={{ margin: 0 }}>{error}</p>
-                  <button type="button" style={pillButton} onClick={() => startSearch(request.filters, null)}>
-                    Retry
-                  </button>
-                </>
-              ) : (
-                <>
-                  <h2 style={{ margin: 0 }}>You're all caught up</h2>
-                  <p style={{ margin: 0, opacity: 0.85 }}>
-                    No more creatives match right now. Try different filters or check back soon.
-                  </p>
-                  <button type="button" style={pillButton} onClick={() => startSearch(request.filters, null)}>
-                    Refresh
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div style={{ display: "grid", gap: 10, justifyItems: "center", gridRow: 3 }}>
-          <div style={{ display: "flex", gap: 36 }}>
-            <button
-              type="button"
-              aria-label="Pass"
-              disabled={!top || Boolean(exiting)}
-              onClick={() => decide("pass")}
-              style={{ ...actionButton("#F7326D"), opacity: top ? 1 : 0.4 }}
-            >
-              ✕
-            </button>
-            <button
-              type="button"
-              aria-label="Like"
-              disabled={!top || Boolean(exiting)}
-              onClick={() => decide("like")}
-              style={{ ...actionButton("#4ade80"), opacity: top ? 1 : 0.4 }}
-            >
-              ♥
-            </button>
-          </div>
-          <p role="status" style={{ margin: 0, fontSize: 13, opacity: 0.75, textAlign: "center" }}>
-            {notice || "Swipe or use ← → keys. Heart someone who hearts you back to match."}
+          <p className="discover-actions__hint">
+            Use the heart to connect. Your choice stays private until it’s mutual.
           </p>
-        </div>
+        </aside>
+
+        <section className="discover-stage" aria-label="Member discovery">
+          <div className="discover-deck">
+            {queue[1] ? (
+              <div style={{ position: "absolute", inset: 0, transform: "scale(0.95) translateY(14px)", opacity: 0.6 }}>
+                <SwipeCard
+                  key={queue[1].userId}
+                  profile={queue[1]}
+                  interactive={false}
+                  exiting={null}
+                  onSwipe={() => undefined}
+                />
+              </div>
+            ) : null}
+            {top ? (
+              <SwipeCard
+                key={top.userId}
+                profile={top}
+                interactive
+                exiting={exiting}
+                onSwipe={decide}
+                onOpen={() => navigate(`/members/${top.userId}`)}
+              />
+            ) : (
+              <div className="discover-empty" role={error ? "alert" : "status"}>
+                {loading ? (
+                  <>
+                    <span className="discover-empty__mark" aria-hidden="true">✦</span>
+                    <h2>Finding your people</h2>
+                    <p>Looking for creatives who share your world.</p>
+                  </>
+                ) : error ? (
+                  <>
+                    <h2>We lost the connection</h2>
+                    <p>{error}</p>
+                    <button
+                      type="button"
+                      className="discover-filter-toggle"
+                      onClick={() => startSearch(request.filters, null)}
+                    >
+                      Retry
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className="discover-empty__mark" aria-hidden="true">✦</span>
+                    <h2>That’s everyone for now.</h2>
+                    <p>Try a wider search or check back soon for new creatives.</p>
+                    <button
+                      type="button"
+                      className="discover-filter-toggle"
+                      onClick={() => startSearch(request.filters, null)}
+                    >
+                      Refresh
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="discover-actions">
+            <div className="discover-actions__buttons">
+              <button
+                type="button"
+                className="discover-action discover-action--pass"
+                aria-label="Pass"
+                disabled={!top || Boolean(exiting)}
+                onClick={() => decide("pass")}
+              >
+                ✕
+              </button>
+              <button
+                type="button"
+                className="discover-action discover-action--like"
+                aria-label="Like"
+                disabled={!top || Boolean(exiting)}
+                onClick={() => decide("like")}
+              >
+                ♥
+              </button>
+            </div>
+            <p role="status" className="discover-actions__hint">
+              {notice || "Swipe or use ← →. A match only happens when the interest is mutual."}
+            </p>
+          </div>
+        </section>
       </main>
 
-      <BottomNav active="discover" onError={setNotice} />
       {matched ? <MatchModal matchId={matched.id} name={matched.name} onClose={() => setMatched(null)} /> : null}
     </div>
   );

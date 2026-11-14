@@ -86,6 +86,7 @@ export default function SwipeCard({ profile, interactive, exiting, onSwipe, onOp
 
   return (
     <article
+      className="discover-card"
       aria-label={`${name}, ${profile.entertainmentCategory}`}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -227,7 +228,7 @@ export default function SwipeCard({ profile, interactive, exiting, onSwipe, onOp
         ) : null}
       </div>
 
-      <div style={{ flex: "1 1 45%", minHeight: 0, padding: 20, display: "grid", gap: 12, alignContent: "start", overflow: "hidden" }}>
+      <div className="discover-card__content" style={{ flex: "1 1 45%", minHeight: 0, padding: 20, display: "grid", gap: 12, alignContent: "start", overflow: "hidden" }}>
         {profile.roles.length ? (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {profile.roles.slice(0, 5).map((role) => (

@@ -1,24 +1,15 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { logoutUser } from "../auth/authService";
 import { buttonStyle, inputStyle, linkButtonStyle } from "./styles";
 import { countUnread, useInbox } from "../messages/useInbox";
 import { getCurrentUserId as currentUserId } from "../auth/authService";
 import { blockMember, reportContent, type ReportTarget } from "../../services/forum";
+import "./community.css";
 
 type Active = "discover" | "community" | "jobs" | "chats" | "profile";
 
-const navItem = (active: boolean): CSSProperties => ({
-  background: "transparent",
-  border: "none",
-  color: "#F5F4F2",
-  opacity: active ? 1 : 0.7,
-  fontWeight: active ? 700 : 500,
-  fontSize: 13,
-  cursor: "pointer",
-  padding: "12px 4px",
-  borderBottom: active ? "2px solid #F7326D" : "2px solid transparent",
-});
+const navItem = (active: boolean) => `scene-nav__item${active ? " scene-nav__item--active" : ""}`;
 
 export function BottomNav({ active, onError }: { active?: Active; onError?: (message: string) => void }) {
   const navigate = useNavigate();
@@ -36,42 +27,29 @@ export function BottomNav({ active, onError }: { active?: Active; onError?: (mes
   };
 
   return (
-    <nav
-      aria-label="Main"
-      style={{
-        position: "sticky",
-        bottom: 0,
-        background: "rgba(5,4,8,0.85)",
-        backdropFilter: "blur(14px)",
-        WebkitBackdropFilter: "blur(14px)",
-        borderTop: "1px solid rgba(245,244,242,0.14)",
-        paddingBottom: "env(safe-area-inset-bottom)",
-      }}
-    >
-      <div style={{ maxWidth: 520, margin: "0 auto", display: "flex", justifyContent: "space-around" }}>
-        <button type="button" style={navItem(active === "discover")} onClick={() => navigate("/discover")}>
-          Discover
-        </button>
-        <button type="button" style={navItem(active === "community")} onClick={() => navigate("/forum")}>
-          Forum
-        </button>
-        <button type="button" style={navItem(active === "jobs")} onClick={() => navigate("/opportunities")}>
-          Jobs
-        </button>
-        <button type="button" style={navItem(active === "chats")} onClick={() => navigate("/matches")}>
-          Chats
-          {unread > 0 ? (
-            <span aria-label={`${unread} unread`} style={{ marginLeft: 4, background: "#F7326D", borderRadius: 999, padding: "1px 6px", fontSize: 11 }}>
-              {unread}
-            </span>
-          ) : null}
-        </button>
-        <button type="button" style={navItem(active === "profile")} onClick={() => navigate("/profile")}>
-          Profile
-        </button>
-        <button type="button" style={navItem(false)} onClick={() => void logout()}>
-          Log out
-        </button>
+    <nav className="scene-nav" aria-label="Main navigation">
+      <div className="scene-nav__inner">
+        <Link className="scene-brand" to="/discover" aria-label="The Scene home">
+          <span className="scene-brand__mark" aria-hidden="true">S</span>
+          <span className="scene-brand__wordmark">THE SCENE<span>CREATIVE NETWORK</span></span>
+        </Link>
+        <div className="scene-nav__links">
+          <button type="button" className={navItem(active === "discover")} aria-current={active === "discover" ? "page" : undefined} onClick={() => navigate("/discover")}>Discover</button>
+          <button type="button" className={navItem(active === "community")} aria-current={active === "community" ? "page" : undefined} onClick={() => navigate("/forum")} aria-label="Community">
+            <span className="scene-nav__desktop">Community</span><span className="scene-nav__mobile">Forum</span>
+          </button>
+          <button type="button" className={navItem(active === "jobs")} aria-current={active === "jobs" ? "page" : undefined} onClick={() => navigate("/opportunities")} aria-label="Opportunities">
+            <span className="scene-nav__desktop">Opportunities</span><span className="scene-nav__mobile">Work</span>
+          </button>
+          <button type="button" className={`${navItem(active === "chats")} scene-nav__item--messages`} aria-current={active === "chats" ? "page" : undefined} onClick={() => navigate("/matches")} aria-label="Messages">
+            <span className="scene-nav__desktop">Messages</span><span className="scene-nav__mobile">Chat</span>
+            {unread > 0 ? <span className="scene-nav__badge" aria-label={`${unread} unread`}>{unread}</span> : null}
+          </button>
+          <button type="button" className={navItem(active === "profile")} aria-current={active === "profile" ? "page" : undefined} onClick={() => navigate("/profile")} aria-label="My profile">
+            <span className="scene-nav__desktop">My profile</span><span className="scene-nav__mobile">Profile</span>
+          </button>
+          <button type="button" className={`${navItem(false)} scene-nav__logout`} onClick={() => void logout()} aria-label="Sign out">Sign out</button>
+        </div>
       </div>
     </nav>
   );
@@ -79,22 +57,20 @@ export function BottomNav({ active, onError }: { active?: Active; onError?: (mes
 
 export function Shell({ title, active, children }: { title: string; active: Active; children: ReactNode }) {
   return (
-    <div
-      style={{
-        minHeight: "100dvh",
-        display: "flex",
-        flexDirection: "column",
-        background: "linear-gradient(135deg, #050408 0%, #3b1590 45%, #8f1d4d 100%)",
-        color: "#F5F4F2",
-      }}
-    >
-      <header style={{ maxWidth: 520, width: "100%", margin: "0 auto", padding: "calc(14px + env(safe-area-inset-top)) 20px 14px", boxSizing: "border-box" }}>
-        <h1 style={{ margin: 0, fontSize: 22 }}>{title}</h1>
+    <div className="scene-shell">
+      <BottomNav active={active} />
+      <header className="scene-page-header">
+        <div className="scene-page-header__inner">
+          <div>
+            <p className="scene-eyebrow">THE SCENE <span>/</span> YOUR CREATIVE COMMUNITY</p>
+            <h1>{title}</h1>
+          </div>
+          <span className="scene-page-header__note"><span aria-hidden="true" /> Made for the people behind the work</span>
+        </div>
       </header>
-      <main style={{ flex: 1, maxWidth: 520, width: "100%", margin: "0 auto", padding: "0 20px 20px", boxSizing: "border-box", display: "grid", gap: 14, alignContent: "start" }}>
+      <main className="scene-main">
         {children}
       </main>
-      <BottomNav active={active} />
     </div>
   );
 }

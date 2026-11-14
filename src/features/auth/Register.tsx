@@ -3,6 +3,7 @@ import { SubmitButton } from '../../components/ui/Button';
 import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { registerUser } from './authService';
+import './auth.css';
 
 export default function Register() {
 	const [username, setUsername] = useState('');
@@ -45,151 +46,42 @@ export default function Register() {
 		}
 	}
 	return (
-		<div
-					style={{
-						minHeight: '100dvh',
-						display: 'flex',
-						alignItems: 'center',
-						justifyContent: 'center',
-						padding: 23,
-						background: 'linear-gradient(135deg, #050408 0%, #7727E9 45%, #F7326D 100%)',
-						color: '#F5F4F2'
-					}}
-				>
-					<div
-						style={{
-							width: '100%',
-							maxWidth: 450,
-							padding: '32px 28px',
-							borderRadius: 24,
-							background: 'rgba(255, 255, 255, 0.12)',
-							backdropFilter: 'blur(14px)',
-							WebkitBackdropFilter: 'blur(14px)',
-							boxShadow: '0 20px 45px rgba(0, 0, 0, 0.35)',
-							border: '1px solid rgba(245, 244, 242, 0.22)'
-						}}
-					>
-						<h1 style={{ margin: '0 0 8px', fontSize: 32, fontWeight: 800 }}>Register</h1>
-						<p style={{ margin: '0 0 20px', color: '#F5F4F2', opacity: 0.9 }}>Create your account.</p>
-						<form onSubmit={handleRegister}>
-							<input
-								type="text"
-								value={username}
-								onChange={(e) => setUsername(e.target.value)}
-								placeholder="Username"
-								aria-label="Username"
-								maxLength={30}
-								required
-								autoComplete="username"
-								style={{
-									display: 'block',
-									width: '100%',
-									marginBottom: 14,
-									padding: '12px 14px',
-									borderRadius: 12,
-									border: '1px solid rgba(245, 244, 242, 0.25)',
-									background: 'rgba(5, 4, 8, 0.45)',
-									color: '#F5F4F2',
-									outline: 'none'
-								}}
-							/>
-							<input
-								type="email"
-								value={email}
-								onChange={(e) => setEmail(e.target.value)}
-								placeholder="Email"
-								aria-label="Email"
-								autoComplete="email"
-								required
-								style={{
-									display: 'block',
-									width: '100%',
-									marginBottom: 14,
-									padding: '12px 14px',
-									borderRadius: 12,
-									border: '1px solid rgba(245, 244, 242, 0.25)',
-									background: 'rgba(5, 4, 8, 0.45)',
-									color: '#F5F4F2',
-									outline: 'none'
-								}}
-							/>
-							<input
-								type="text"
-								value={firstName}
-								onChange={(e) => setFirstName(e.target.value)}
-								placeholder="First Name"
-								aria-label="First name"
-								maxLength={80}
-								required
-								style={{
-									display: 'block',
-									width: '100%',
-									marginBottom: 14,
-									padding: '12px 14px',
-									borderRadius: 12,
-									border: '1px solid rgba(245, 244, 242, 0.25)',
-									background: 'rgba(5, 4, 8, 0.45)',
-									color: '#F5F4F2',
-									outline: 'none'
-								}}
-							/>
-							<input
-								type="text"
-								value={lastName}
-								onChange={(e) => setLastName(e.target.value)}
-								placeholder="Last Name"
-								aria-label="Last name"
-								maxLength={80}
-								required
-								style={{
-									display: 'block',
-									width: '100%',
-									marginBottom: 18,
-									padding: '12px 14px',
-									borderRadius: 12,
-									border: '1px solid rgba(245, 244, 242, 0.25)',
-									background: 'rgba(5, 4, 8, 0.45)',
-									color: '#F5F4F2',
-									outline: 'none'
-								}}
-							/>
-							<input
-								type="password"
-								value={password}
-								onChange={(e) => setPassword(e.target.value)}
-								placeholder="Password"
-								aria-label="Password"
-								autoComplete="new-password"
-								minLength={6}
-								required
-								style={{
-									display: 'block',
-									width: '100%',
-									marginBottom: 18,
-									padding: '12px 14px',
-									borderRadius: 12,
-									border: '1px solid rgba(245, 244, 242, 0.25)',
-									background: 'rgba(5, 4, 8, 0.45)',
-									color: '#F5F4F2',
-									outline: 'none'
-								}}
-							/>
-							<label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 16 }}>
-								<input
-									type="checkbox"
-									checked={adultAttested}
-									onChange={(e) => setAdultAttested(e.target.checked)}
-									required
-								/>
-								<span>I confirm that I am at least 18 and agree to the <Link to="/terms" style={{ color: '#F7326D' }}>Terms</Link> and <Link to="/privacy" style={{ color: '#F7326D' }}>Privacy Policy</Link>.</span>
-							</label>
-							<div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 8 }}>
-								<SubmitButton disabled={submitting}>{submitting ? 'Creating account...' : 'Create account'}</SubmitButton>
-							</div>
-							{error ? <p role="alert" style={{ color: '#F7326D', marginTop: 12 }}>{error}</p> : null}
-							<p>Already have an account? <Link to="/login" style={{ color: '#F7326D', textDecoration: 'underline' }}>Login</Link></p>
-						</form>
-					</div>
+		<div className="auth-page">
+			<aside className="auth-story">
+				<Link className="auth-story__brand" to="/login">
+					<span className="auth-story__mark" aria-hidden="true">S</span>
+					THE SCENE
+				</Link>
+				<div className="auth-story__content">
+					<p className="auth-story__eyebrow">Good things happen in the room</p>
+					<h2 className="auth-story__headline">Make your next move <span>together.</span></h2>
+					<p className="auth-story__description">
+						Meet the artists, makers, and collaborators who understand the work behind the work.
+					</p>
 				</div>
-			);
+				<p className="auth-story__footer">YOUR PEOPLE. YOUR VISION. YOUR SCENE.</p>
+			</aside>
+			<section className="auth-card" aria-labelledby="register-heading">
+				<p className="auth-card__eyebrow">Start your story</p>
+				<h1 id="register-heading">Join The Scene</h1>
+				<p className="auth-card__intro">Create an account to find your creative community.</p>
+				<form className="auth-form" onSubmit={handleRegister}>
+					<input type="text" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username" aria-label="Username" maxLength={30} required autoComplete="username" />
+					<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" aria-label="Email" required autoComplete="email" />
+					<input type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="First name" aria-label="First name" maxLength={80} required autoComplete="given-name" />
+					<input type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Last name" aria-label="Last name" maxLength={80} required autoComplete="family-name" />
+					<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (6+ characters)" aria-label="Password" autoComplete="new-password" minLength={6} required />
+					<label className="auth-attestation">
+						<input type="checkbox" checked={adultAttested} onChange={(e) => setAdultAttested(e.target.checked)} required />
+						<span>
+							I confirm that I am at least 18 and agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.
+						</span>
+					</label>
+					<SubmitButton disabled={submitting}>{submitting ? 'Creating account...' : 'Create account'}</SubmitButton>
+					{error ? <p role="alert">{error}</p> : null}
+				</form>
+				<p className="auth-card__footer">Already part of the community? <Link to="/login">Sign in</Link></p>
+			</section>
+		</div>
+	);
 }
