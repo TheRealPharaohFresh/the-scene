@@ -608,7 +608,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/businesses/$(uid)).data.status == 'approved';
     }
 
-    // Business applications start pending; only an admin can approve or reject.
+    // Business applications are reviewed through the trusted Functions backend.
     match /businesses/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if isOwner(uid)
@@ -626,10 +626,7 @@ service cloud.firestore {
         && request.resource.data.description.size() <= 600
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt == request.time;
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
-        && request.resource.data.status in ['approved', 'rejected']
-        && request.resource.data.reviewedAt == request.time;
+      allow update: if false;
       allow delete: if false;
     }
 
@@ -658,17 +655,13 @@ service cloud.firestore {
       allow update: if signedIn()
         && ((resource.data.ownerId == request.auth.uid
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-              && request.resource.data.status == 'closed')
-          || (isAdmin()
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
-              && request.resource.data.status in ['approved', 'rejected']
-              && request.resource.data.reviewedAt == request.time));
+              && request.resource.data.status == 'closed'));
       allow delete: if false;
     }
 
     match /reports/{reportId} {
-      allow read, delete: if isAdmin();
-      allow update: if false;
+      allow read: if isAdmin();
+      allow update, delete: if false;
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['reporterId', 'targetType', 'targetPath', 'reason', 'createdAt'])
         && request.resource.data.reporterId == request.auth.uid
@@ -679,6 +672,12 @@ service cloud.firestore {
         && request.resource.data.reason.size() >= 1
         && request.resource.data.reason.size() <= 500
         && request.resource.data.createdAt == request.time;
+    }
+
+    // Sensitive moderation history is written only by trusted backend code.
+    match /adminAuditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     // Private block list. Blocked members are hidden client-side in the forum and Discover.

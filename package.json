@@ -10,6 +10,8 @@
     "test": "vitest run src",
     "test:rules": "firebase emulators:exec --only firestore,storage --project demo-the-scene \"vitest run tests/security.rules.test.ts\"",
     "test:auth": "firebase emulators:exec --only auth,firestore --project demo-the-scene \"vitest run tests/auth-profile.integration.test.ts\"",
+    "test:functions": "firebase emulators:exec --only firestore --project demo-the-scene \"vitest run functions/test\"",
+    "build:functions": "npm --prefix functions run build",
     "preview": "vite preview"
   },
   "dependencies": {

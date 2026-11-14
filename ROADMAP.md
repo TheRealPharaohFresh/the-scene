@@ -3,7 +3,7 @@
 **Product:** The Scene — Connecting Entertainment Creatives
 **Platform:** React, TypeScript, Vite, React Router, Firebase Authentication, Cloud Firestore
 **Mobile:** Capacitor is deferred until the web product is stable and release-ready
-**Last audited:** 2026-10-17
+**Last audited:** 2026-11-14
 
 ## Product vision
 
@@ -34,12 +34,14 @@ The Scene helps adults in entertainment discover collaborators, build profession
 | Firebase auth/profile error states | Partial | Auth/profile core emulator flows pass. Offline, invalid-credential, and network failure behavior still need coverage. |
 | Firestore and Storage privacy/validation rules | Partial | Seven Firestore/Storage rules tests pass locally, including owner privacy, schema validation, immutable ownership/creation, denied social writes, and deny-all uploads. Nothing has been deployed. |
 | Cloud Storage | Blocked | Upload UI is unavailable and repository rules deny all Storage access. Owner must approve billing/setup and a tested upload/removal flow before enabling it. |
-| Discovery/search | Missing | The screen/service is empty. Profiles are deliberately private, so public discovery cannot be implemented safely until a separate public-profile/privacy schema and tested query rules are approved. |
-| Likes, passes, mutual matches | Blocked | No service exists. Firebase Cloud Functions 2nd-gen callable functions are the recommended evaluation target for authenticated commands; no Functions backend is configured or deployed. |
-| Blocking/reporting/moderation | Blocked | No UI or service exists; collection rules deny client access. A trusted moderation, escalation, and retention design is required before discovery or messaging. |
-| Messaging/notifications | Blocked | Screens are empty. No trusted match validation, conversation schema, unread/notification backend, or rules tests exist. |
+| Discovery/search | Partial | `publicProfiles/{uid}` is an owner-controlled, field-limited projection; the Discover UI supports opt-in, filters, bounded pages, and retry/empty/error states. Block filtering is client-side, relevance ranking and browser journey tests are missing. |
+| Likes, passes, mutual matches | Partial | Private swipe records and mutual-match creation are implemented; Firestore rules validate mutual likes and block state. These actions remain client-to-Firestore; App Check, rate limiting, and concurrency/abuse coverage are missing. |
+| Blocking/reporting/moderation | Partial | Members can block and report; current admin review/dismiss mutations use a local-only callable backend and create protected audit records. Server-enforced discovery blocks, broader moderation actions, appeals, retention, and abuse controls are missing. |
+| Messaging/notifications | Partial | Match-scoped, participant-only real-time chat and in-app unread state are implemented and rules-tested. Push/email, unmatch, message reporting, and complete blocked/deleted-account handling are missing. |
+| Business accounts and opportunities | Partial | Business applications, listing submission/review, approved-listing browsing, and reporting exist. Review mutations are callable-only in the local backend. Company teams/roles, substantive verification, applications/applicant management, and production backend deployment are missing. |
+| Trusted backend | Partial | A Node.js 22 Firebase Functions v2 callable handles admin review/dismiss actions locally, verifies console-seeded admin status in a transaction, and writes append-only audit events. Emulator tests pass; deployment and App Check remain unapproved/unconfigured. |
 | Founding 2,000 membership cap and review queue | Planned (Phase 7A) | Specified only; nothing implemented. Needs the trusted-backend/billing decision, admin authorization, and answers to the open policy questions before work starts. |
-| Premium subscriptions | Blocked | Product scope, pricing, provider, trusted entitlement backend, credentials, and billing approval are unresolved. |
+| Premium subscriptions | Blocked | Plan display and feature-gating helpers exist; `BILLING_LIVE` is false and all users resolve to Free. Provider, pricing, trusted entitlements, and owner approval remain unresolved. |
 | Portfolio/networking | Partial | Profile fields and safe HTTP(S)-normalized external links are implemented; featured work, collaboration requests, and networking flows are not. |
 | Legal/support documents and account lifecycle | Blocked | Terms, privacy/safety content, support routing, account deletion, retention, and incident handling need owner/legal decisions and trusted cleanup logic. |
 | Release readiness | Blocked | Browser UI/offline tests, account deletion, moderation/messaging implementation, legal review, Firebase deployment verification, monitoring, and owner-approved launch configuration remain outstanding. |
@@ -74,7 +76,8 @@ The Scene helps adults in entertainment discover collaborators, build profession
 
 - [x] Restrict profile document reads to their owner until a safe public-profile model exists.
 - [x] Validate user/profile document fields, types, sizes, and ownership in Firestore rules.
-- [x] Deny client access to incomplete likes, matches, conversations, messages, notifications, subscriptions, reports, and blocks.
+- [x] Keep conversations, notifications, and subscriptions closed until their trusted workflows exist.
+- [x] Add rules-backed private swipes, mutual matches, match chat, member reports, and blocks; these are not client-denied features anymore.
 - [x] Deny all Storage access until setup and upload safety are owner-approved.
 - [x] Add an empty Firestore indexes manifest; no application query currently requires a composite index.
 - [x] Validate the checked-in Firestore and Storage rules with Firebase Emulator Suite tests.
@@ -95,34 +98,35 @@ The Scene helps adults in entertainment discover collaborators, build profession
 
 ## Phase 4 — Creative discovery and search
 
-- [x] Create a dedicated public profile projection that excludes email, auth metadata, precise location, private settings, and moderation fields.
-- [ ] Add discovery eligibility, discoverability controls, self/block exclusions, category/role/region/intent filters, and privacy tests. Done: opt-in control, self exclusion, category/role/state/intent filters, rules tests. Also done: swipe-card landing screen, private like/pass records, per-field sharing, member detail pages, client-side block exclusion. Remaining: trusted block enforcement and browser UI tests.
-- [x] Use deterministic ordering, bounded query pages, deduplication, and retry/empty/error states.
-- [ ] Add profile detail navigation without exposing private profile documents.
-- [ ] Generate/document required Firestore indexes only for implemented queries.
-- **Gate:** Do not expose discovery until the public/private schema, rules, and block exclusions pass emulator tests.
+- [x] Create an owner-controlled public profile projection that excludes email, gender, auth metadata, and private settings; owners choose which supported fields to share.
+- [x] Implement discoverability opt-in, self exclusion, category/role/state/intent filters, paged results, profile details, and privacy rules tests.
+- [x] Add swipe-card discovery, private like/pass records, and client-side block exclusion.
+- [ ] Enforce block exclusions for discovery at a trusted authorization boundary; current discovery filtering is client-side.
+- [ ] Add relevance ranking and browser UI journey coverage.
+- [x] Use bounded queries and loading, empty, error, and retry states. Current queries use deterministic document-ID ordering and do not require a composite index.
+- **Gate:** Discovery is implemented for the current model, but public launch remains blocked on server-enforced blocking and the broader safety/legal launch gates.
 
 ## Phase 5 — Likes, matching, and interaction state
 
-- [x] Evaluate Firebase Cloud Functions 2nd-gen callable functions as the candidate trusted backend: [callable requests carry Firebase Auth context](https://firebase.google.com/docs/functions/callable) and can integrate [App Check](https://firebase.google.com/docs/app-check/cloud-functions), and the local emulator supports pre-deployment testing. Admin SDK writes must enforce authorization in function code rather than relying on client Firestore rules. This is not approval to deploy or incur cost.
-- [ ] Persist like/pass state with idempotent actions, duplicate protection, and account/block checks.
-- [x] Create matches only for mutual interest using an emulator-tested authorization design (Firestore rules read both swipes and blocks; no backend needed).
-- [ ] Design callable handlers to require an authenticated caller, validate payload and eligibility, apply block checks, and perform interest/match changes transactionally; keep direct client writes denied and return only safe public data.
-- [ ] Decide App Check, rate limits/abuse controls, region, cost/billing, and owner approval before implementing or deploying Functions.
-- [x] Prevent clients from forging matches or acting for other users (rules tests).
-- [x] Add match list and in-app new-match flow (match overlay, Chats tab badge). Instant notification for the first liker needs push/Cloud Functions.
-- [ ] Test duplicates, concurrency/races, retries, blocking, deletion, and unauthorized access.
-- **Gate:** No match UI should claim success until trusted persistence and authorization work end to end; no remote Functions deployment without explicit billing and deployment approval.
+- [x] Persist private like/pass decisions in owner-only swipe documents.
+- [x] Create matches only when both private swipes are likes and neither member has blocked the other; Firestore rules enforce the authorization and are emulator-tested.
+- [x] Prevent clients from forging matches or acting for other users through the current Firestore rules.
+- [x] Add match lists, an in-app new-match flow, and a Chats unread badge.
+- [x] Add a local Firebase Cloud Functions v2 foundation and admin moderation callable using Firebase Auth context, Admin SDK transactions, and the existing owner-seeded admin documents. No production deployment is approved.
+- [x] Test moderation handler authentication, authorization, validation, transactional updates, and audit records against the Firestore emulator.
+- [ ] Decide whether to move interaction commands to callable functions; if so, define App Check, rate limits, region, costs, and owner approval before implementation/deployment.
+- [ ] Test duplicate actions, concurrency/races, retries, blocking, deletion, and unauthorized access beyond the existing rules coverage.
+- **Gate:** Existing interactions are rules-authorized, not backed by callable functions. No remote Functions deployment or billing change without explicit owner approval.
 
 ## Phase 6 — Messaging and notifications
 
-- [x] Create conversations only for verified matches (messages live under `matches/{id}`).
-- [x] Enforce participant-only conversation/message reads and writes in rules (tested).
-- [x] Add real-time messages, bounded history (200), size validation, server timestamps, sender validation, and empty/error states.
-- [ ] Add block/report controls from profile, match, and conversation surfaces.
-- [x] Add unread state and in-app badge. [ ] Push/email notifications (needs Cloud Functions + Blaze).
-- [ ] Define unmatched/deleted/blocked account and abuse handling.
-- [ ] Test authorization, persistence, block enforcement, pagination, and notification behavior.
+- [x] Store conversations as verified matches and messages under `matches/{id}/messages`.
+- [x] Enforce participant-only reads/writes, sender identity, message size limits, and server timestamps in Firestore rules.
+- [x] Add real-time chat, bounded message history, read markers, in-app unread badges, and loading/error states.
+- [x] Blocked users cannot exchange messages under the current rules.
+- [ ] Add unmatch and message-reporting flows, and define deleted-account/retention behavior.
+- [ ] Implement push/email notifications only after choosing a provider and approving trusted backend setup and costs.
+- [ ] Add browser journey and broader authorization/abuse tests.
 
 ## Mobile responsiveness (done, emulated)
 
@@ -130,14 +134,15 @@ All screens were checked for horizontal overflow at 360×780, 393×852, 402×874
 
 ## Phase 7 — Safety, trust, and moderation
 
-> Status note: an admin review screen now exists for reports, business applications and listings (admins are owner-seeded in the console). A first community forum (threads, groups, events with RSVP-gated addresses) shipped with write-only `reports` and private `blocks`. Still required: an admin review/moderation tool with trusted authorization, report triage and retention, rate limiting/abuse controls, and legal/safety content for in-person meetups.
+> Status note: the app has a community forum, groups, events with RSVP-gated addresses, member reports/blocks, and an admin screen for reports, business applications, and listings. Admins are owner-seeded in the console; current review/dismiss mutations are authorized by a local-only callable that checks admin status transactionally and records protected audit events. Broader moderation (member/company suspension, appeals, retention, rate limits, incident response) and reviewed legal/safety content remain unimplemented.
 
-- [ ] Implement categorized report submission with optional details, confirmation, and restricted access.
+- [x] Implement basic categorized report submission and restricted report access; expand the reason/details and user-confirmation UX.
 - [ ] Implement block/unblock and enforce it in discovery and messaging at the backend.
-- [ ] Provide trusted admin/moderation authorization; never trust a client-set admin flag.
+- [x] Enforce console-seeded admin authorization in the current moderation callable; clients cannot invoke admin mutations or write audit logs directly.
+- [ ] Add distinct moderator roles, member/company suspension controls, appeals, and decision-history UI.
 - [ ] Obtain owner/legal-reviewed community guidelines, terms, privacy policy, safety guidance, and support/contact content.
 - [ ] Define abuse/rate limiting, report escalation, retention, deleted-account behavior, and incident response.
-- [ ] Test that report content is private and blocking has immediate server-enforced effects.
+- [x] Test report privacy, denied direct moderation writes, and moderation callable authorization/audit behavior; discovery block filtering still needs server enforcement.
 - **Gate:** No public launch before blocking/reporting/moderation and reviewed safety/legal content are ready.
 
 ### Phase 7A — Founding 2,000 Membership Capacity and Registration Review Queue

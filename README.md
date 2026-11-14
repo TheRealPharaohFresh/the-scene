@@ -2,12 +2,12 @@
 
 ## Connecting entertainment creatives
 
-The Scene is an early-stage web app for adults in the entertainment industry. Its current implemented scope is account registration/sign-in, a first-party profile onboarding/view/edit flow, opt-in member discovery with filters, and a protected dashboard. It is not yet a dating/matching or messaging product: those screens/services are absent.
+The Scene is an early-stage web app for adults in the entertainment industry. The current implementation includes account/profile flows, opt-in member discovery, rules-authorized matching and chat, community features, and a manually reviewed business/opportunity flow. It remains a prototype with significant safety, moderation, legal, browser-test, and production-readiness gaps.
 
 ## Current capabilities and limitations
 
-- **Implemented foundation:** core email/password auth flows, profile onboarding/view/edit, owner-only profile persistence/rules, and input validation. **Locally verified:** production build, lint, 11 focused unit tests, Auth/profile emulator flows, and Firestore/Storage rule tests.
-- **Not done:** browser UI end-to-end tests, offline/error-path verification, public discovery, likes/matching, blocking/reporting/moderation, messaging/notifications, account deletion, legal/support content, and production deployment. See [`ROADMAP.md`](./ROADMAP.md) for the phase-by-phase checklist and launch gates.
+- **Implemented:** core email/password auth, profile onboarding/view/edit, owner-only profile persistence, opt-in public profiles, discovery, member blocks/reports, rules-authorized matching/chat, community groups/events, and manually reviewed business listings. A local Cloud Functions v2 callable now handles admin review/dismiss actions and writes audit events. These features are not all production-tested or release-ready.
+- **Not done:** browser UI end-to-end and offline/error-path testing, server-enforced block filtering for discovery, comprehensive moderation/appeals, account deletion, reviewed legal/safety/support content, and production deployment. See [`ROADMAP.md`](./ROADMAP.md) for the phase-by-phase checklist and launch gates.
 - Firebase email/password registration and login.
 - Registration requires a self-attestation that the user is at least 18. This is **not** identity or age verification; launch remains blocked pending owner/legal approval.
 - Firebase auth-state restore, profile-completion lookup, sign-out, and Firebase password-reset email flow.
@@ -19,12 +19,12 @@ The Scene is an early-stage web app for adults in the entertainment industry. It
 - Discover (`/discover`) is the post-login landing screen: opted-in members appear as swipeable cards (drag, ♥/✕ buttons, or ←/→ keys) with a bottom bar for Discover, Community, My profile, and Log out. “View profile” on a card opens a detail page (`/members/:id`) with the member's shared fields, Like/Pass, Report, and Block. Likes/passes are saved privately in `swipes/{uid}/items/{targetId}` (owner-only) and swiped members are not shown again; mutual likes create a match (see below). Collapsible category, role, state, and looking-for filters, paged 12 at a time, with loading/empty/error/retry states. Blocked members are excluded client-side (blocks are private; enforcement is soft until a trusted backend exists). Relevance ranking is not implemented. Discover queries order by document ID and need no composite index; the looking-for filter and self-exclusion run in the client.
 - Community (`/forum`, `/forum/threads/:id`, `/groups/:id`): open Q&A threads with replies, groups (anyone can join/leave; the owner cannot leave), group-only posts, and group events (music video, film shoot, etc.) with going/maybe/can't-go RSVPs. An event's exact address is in a separate `private/details` doc readable only by the host and members who RSVP “going”. Author names are verified against the author's profile by the rules. Members can report threads, replies, groups, events, and members (`reports`, write-only) and block members (`blocks/{uid}/items`). Reports are reviewed on the admin screen by owner-seeded admins. No edit, image upload, pagination beyond 25 threads/50 groups, or notifications yet.
 - Mobile layout: the app is responsive and checked for no horizontal overflow on pages at 360×780 (Galaxy S25), 393×852 (iPhone 16), 402×874 (iPhone 17), 412×923 (Pixel 10), 440×956 (iPhone 17 Pro Max), and a 320×640 stress size. It uses `100dvh`, safe-area insets (`viewport-fit=cover`), 16px inputs (no iOS zoom), and 44px touch targets. These are emulated viewports, not real-device tests.
-- Opportunities (`/opportunities`, `/business`, `/admin`): businesses (labels, agencies, studios, production companies) apply for an account; an admin approves it by hand; approved businesses post casting calls/jobs that stay hidden until an admin approves each listing. Members browse approved listings by category and can report them. Admins are users with a `admins/{uid}` document that **only the project owner can create in the Firebase console** (the rules deny all client writes), so there is no client-set admin flag. The `/admin` screen lists pending businesses, pending listings, and member reports (approve/reject/dismiss). No payments: listings are free until billing exists, and there is no applicant messaging yet.
+- Opportunities (`/opportunities`, `/business`, `/admin`): businesses (labels, agencies, studios, production companies) apply for an account; approved businesses post listings that stay hidden until reviewed. Members browse approved listings by category and can report them. Admins are users with an `admins/{uid}` document that **only the project owner can create in the Firebase console** (the rules deny all client writes), so there is no client-set admin flag. The `/admin` screen lists pending businesses, pending listings, and reports. Review/dismiss actions call the trusted Functions handler and are covered by emulator tests. No payments: listings are free until billing exists, and there is no applicant messaging yet.
 - Premium (`/premium`): plan definitions and a feature-gate helper (`src/services/plans.ts`) plus an upgrade page. Billing is off (`BILLING_LIVE=false`): everyone is on Free and the button charges nothing. Real entitlements need a payment provider and a trusted backend (ROADMAP Phase 8).
 - Legal (`/terms`, `/privacy`): draft pages linked from registration. **Placeholders for the support contact and deletion process must be filled in and a lawyer must review them before launch.**
 - Matches and chat (`/matches`, `/chat/:matchId`): when two members have both liked each other, the second liker's client creates `matches/{uidA_uidB}` (ids sorted). **The Firestore rules, not a backend, verify both private swipes are likes and that neither member blocked the other**, so matches can't be forged. Members chat in real time in `matches/{id}/messages` (members only, 2000 chars, no edit/delete, sender verified). Unread state uses `matches/{id}/reads/{uid}`; the bottom nav shows an unread/new-match badge (in-app only). Caveats: a member who liked first sees the match the next time they open Chats, not instantly; there is no unmatch, image sharing, or message reporting UI beyond reporting/blocking the member. **Push/email notifications are not implemented** (they need Cloud Functions on Blaze). Conversations and subscriptions rules stay closed.
-- Firebase Cloud Functions is the selected candidate for trusted-backend evaluation, but no Functions code or deployment is configured.
-- No account deletion, terms/privacy/community-guideline/support pages, moderation workflow, or production deployment is implemented.
+- Firebase Cloud Functions v2 is configured locally for admin moderation; no Functions backend, rules, indexes, or services have been deployed. Live billing remains disabled.
+- No account deletion, complete community-guideline/support content, comprehensive moderation workflow, or production deployment is implemented.
 - Capacitor is deferred.
 
 See [`ROADMAP.md`](./ROADMAP.md) for the audited status matrix, phase gates, exact blockers, and owner actions.
@@ -33,9 +33,9 @@ See [`ROADMAP.md`](./ROADMAP.md) for the audited status matrix, phase gates, exa
 
 - React, TypeScript, Vite, React Router
 - Firebase Authentication and Cloud Firestore
-- Firebase Cloud Storage is not enabled by app rules or the profile UI
+- Firebase Cloud Storage supports profile-photo flows under restrictive checked-in rules; live use still depends on approved project setup and deployment.
 - The profile form uses a small local US state/territory list and a free-text city field to avoid bundling a global city database.
-- Vitest covers focused profile input validation plus emulator integration tests for Auth/profile workflows and Firestore/Storage rules. UI browser journeys, offline behavior, and live Firebase have not been tested.
+- Vitest covers focused profile validation, Auth/profile emulator flows, Firestore/Storage rules, and trusted moderation handlers against the Firestore emulator. UI browser journeys, offline behavior, and live Firebase have not been tested.
 
 ## Local setup
 
@@ -43,6 +43,7 @@ Requirements: Node.js compatible with the installed Vite/Vitest versions and npm
 
 ```bash
 npm ci
+npm ci --prefix functions
 cp .env.example .env
 npm run dev
 ```
@@ -54,7 +55,7 @@ Fill the Firebase client configuration values from an **owner-approved non-produ
 - `VITE_FIREBASE_PROJECT_ID`
 - `VITE_FIREBASE_APP_ID`
 
-`VITE_FIREBASE_STORAGE_BUCKET` and `VITE_FIREBASE_MESSAGING_SENDER_ID` are optional. Storage is not used by the profile UI and the checked-in Storage rules deny access. `VITE_FIREBASE_MEASUREMENT_ID` is optional. `.env` is ignored by git; `.env.example` contains placeholders only. Do not put service-account credentials or other privileged secrets in Vite environment variables.
+`VITE_FIREBASE_STORAGE_BUCKET` and `VITE_FIREBASE_MESSAGING_SENDER_ID` are optional. `VITE_FIREBASE_MEASUREMENT_ID` is optional. `.env` is ignored by git; `.env.example` contains placeholders only. Do not put service-account credentials or other privileged secrets in Vite environment variables.
 
 The Firebase owner must enable Email/Password Authentication and create the Firestore database in the selected project. The repository does not prove that Firebase services/rules are configured in any remote project.
 
@@ -78,20 +79,29 @@ Install the Firebase CLI separately from the app dependencies:
 npm install --global firebase-tools
 ```
 
-In separate terminals:
+In separate terminals for the web app and Auth/Firestore emulators:
 
 ```bash
 firebase emulators:start --only auth,firestore --project demo-the-scene
 npm run dev
 ```
 
-`firebase.json` configures Auth on port `9099`, Firestore on port `8080`, and Storage on port `9199`; it points the emulator/CLI at the checked-in rules and Firestore indexes. Rule tests use the isolated `demo-the-scene` project ID and never target a production project:
+To exercise admin moderation in the app, start the Functions emulator as well:
+
+```bash
+npm run build:functions
+firebase emulators:start --only auth,firestore,functions --project demo-the-scene
+npm run dev
+```
+
+`firebase.json` configures Auth on port `9099`, Firestore on port `8080`, Storage on port `9199`, and Functions on port `5001`; the Functions runtime target is Node.js 22. The checked-in Cloud Functions code is local-only and is not deployed. The Functions emulator uses `admins/{uid}` documents for authorization; App Check enforcement is not enabled because client App Check setup has not been approved/configured. Rule and function tests use the isolated `demo-the-scene` project ID and never target a production project:
 
 ```bash
 npm run test:rules
+npm run test:functions
 ```
 
-The rules test suite uses Auth-mocked identities and checks owner-only profile access, profile validation, account self-attestation, denied interaction writes, and denied Storage uploads. The Auth/profile suite exercises registration, attestation persistence, profile create/update/reload, sign-in/out, auth-state restore, and reset-email requests. Both suites have passed against local emulators; they do not replace browser UI journeys or live Firebase verification.
+The rules test suite uses Auth-mocked identities and checks owner-only profile access, profile validation, account self-attestation, denied direct moderation writes, and Storage rules. The Functions suite checks callable-handler authentication/admin authorization, request validation, moderation state changes, report dismissal, and audit records against the Firestore emulator. The Auth/profile suite exercises registration, attestation persistence, profile create/update/reload, sign-in/out, auth-state restore, and reset-email requests. Emulator suites do not replace browser UI journeys or live Firebase verification.
 Run the suites one at a time because they share emulator ports.
 
 ## Commands
@@ -102,11 +112,13 @@ npm run build     # Type-check and create a production bundle
 npm run lint      # Run ESLint
 npm test          # Run focused Vitest unit tests
 npm run test:rules # Run Firestore/Storage rules tests in local emulators
+npm run test:functions # Test trusted moderation handlers in the Firestore emulator
+npm run build:functions # Type-check/build the Cloud Functions source locally
 npm run test:auth  # Run Auth/profile integration tests in local emulators
 npm run preview   # Preview the production bundle locally
 ```
 
-The current tests include 11 profile-validation unit tests, 7 Firestore/Storage rules tests, and 2 Auth/profile emulator integration tests. They do not replace browser UI journeys, offline/error-path testing, or production Firebase verification.
+The tests cover profile validation, Auth/profile emulator flows, Firestore/Storage rules, and trusted moderation handlers. They do not replace browser UI journeys, offline/error-path testing, or production Firebase verification.
 
 ## Dependency audit
 
@@ -116,7 +128,8 @@ The non-forced `npm audit fix` updated semver-compatible dependencies, including
 
 - `users/{uid}` stores the owner's account/profile identity fields and adult self-attestation; reads are owner-only. Attestation is user-supplied, not independently verified.
 - `profiles/{uid}` stores the creative profile. Reads and writes are owner-only; Firestore rules bound fields and validate the current schema.
-- Firestore rules deny client access to future interaction/safety collections until trusted authorization and matching UI exist.
+- Firestore rules protect private interactions and reports/blocks; admin review mutations are callable-only, and audit records are client-write-denied. Discovery block filtering itself remains client-side.
+- `functions/src/index.ts` exposes an authenticated callable for admin review of pending businesses/listings and report dismissal. The handler checks `admins/{uid}` inside the Firestore transaction and writes a corresponding audit event; deploy only after explicit owner approval.
 - Storage rules deny everything except the photo path `users/<uid>/photos/*`; they are not deployed until Storage is enabled.
 - Profile completion is determined from the authenticated owner's Firestore profile document when Firebase is configured. UI route guards supplement backend rules; they are not security enforcement.
 - `firestore.indexes.json` defines one composite index (`threads`: `groupId` + `createdAt` desc) for forum and group post lists. Deploy it with the rules; it takes a few minutes to build.
@@ -135,12 +148,12 @@ Do not deploy the Storage rules until the owner enables Storage/Blaze. Before an
 
 ## Launch blockers
 
-Before a public launch, the owner must approve the age-assurance approach, legal/privacy/safety content, support contact, retention and deletion policy, moderation and incident response, and the production Firebase configuration. Engineering must complete and test privacy-safe discovery, mutual matching, blocking/reporting, trusted messaging/notifications, and account deletion before exposing user-generated profiles or contact.
+Before a public launch, the owner must approve the age-assurance approach, legal/privacy/safety content, support contact, retention and deletion policy, moderation and incident response, and the production Firebase configuration. The app already implements opt-in discovery, rules-authorized mutual matching and messaging, and basic reporting/blocking; remaining launch work includes browser/offline testing, server-enforced discovery block filtering, moderation and deletion workflows, and reviewed legal/safety content. These repository features have not been approved or verified for production exposure.
 
 ### What remains, in order
 
-1. Set up a dedicated non-production Firebase project/emulator workflow and pass Auth, profile persistence, and Firestore/Storage rules tests. No emulator-backed rules tests have been run yet.
+1. Finish browser UI, reset-link, invalid-credential, offline/network, accessibility, and blocked-member discovery tests against the implemented flows.
 2. Get owner/legal decisions on age assurance, privacy/terms/safety content, support, retention, account deletion, and whether media uploads or paid subscriptions are in scope.
-3. Design and test a privacy-safe public profile projection and trusted backend authorization before implementing discovery, matching, blocking/reporting, or messaging.
-4. Finish accessibility and browser/network checks, assess and resolve the remaining Firebase transitive dependency advisories, and configure production monitoring/backups only after owner approval.
-5. Complete release review and obtain explicit deployment approval. Keep Capacitor deferred until the web product is release-ready.
+3. Design and test server-enforced blocking, broader moderation, and account deletion. Keep Firebase rules restrictive; do not rely on client-only filtering.
+4. For business expansion, design company membership/roles, substantive verification, and application privacy before adding applicant-management or recruitment access. Keep payments disabled until pricing, provider, backend configuration, and owner approval are settled.
+5. Assess and resolve the remaining Firebase transitive dependency advisories, configure production monitoring/backups only after owner approval, and complete release review. Keep Capacitor deferred until the web product is release-ready.

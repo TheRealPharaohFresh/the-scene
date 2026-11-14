@@ -451,9 +451,16 @@ describe("Firestore and Storage security rules", () => {
     await assertFails(
       updateDoc(doc(biz, "businesses", "biz"), { status: "approved", reviewedAt: serverTimestamp() }),
     );
-    await assertSucceeds(
+    await assertFails(
       updateDoc(doc(admin, "businesses", "biz"), { status: "approved", reviewedAt: serverTimestamp() }),
     );
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), "businesses", "biz"), {
+        status: "approved",
+        reviewedAt: Timestamp.now(),
+        reviewedBy: "boss",
+      });
+    });
 
     await assertFails(setDoc(doc(biz, "listings", "l1"), listing({ status: "approved" })));
     await assertFails(setDoc(doc(biz, "listings", "l1"), listing({ businessName: "Someone Else" })));
@@ -465,9 +472,16 @@ describe("Firestore and Storage security rules", () => {
     await assertFails(getDoc(doc(other, "listings", "l1")));
     await assertSucceeds(getDoc(doc(biz, "listings", "l1")));
     await assertFails(updateDoc(doc(biz, "listings", "l1"), { status: "approved" }));
-    await assertSucceeds(
+    await assertFails(
       updateDoc(doc(admin, "listings", "l1"), { status: "approved", reviewedAt: serverTimestamp() }),
     );
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), "listings", "l1"), {
+        status: "approved",
+        reviewedAt: Timestamp.now(),
+        reviewedBy: "boss",
+      });
+    });
     await assertSucceeds(getDoc(doc(other, "listings", "l1")));
     await assertFails(updateDoc(doc(other, "listings", "l1"), { status: "closed" }));
     await assertFails(updateDoc(doc(biz, "listings", "l1"), { title: "Edited" }));
@@ -496,7 +510,19 @@ describe("Firestore and Storage security rules", () => {
     await assertFails(getDoc(doc(user, "reports", "r1")));
     await assertSucceeds(getDocs(collection(admin, "reports")));
     await assertFails(deleteDoc(doc(user, "reports", "r1")));
-    await assertSucceeds(deleteDoc(doc(admin, "reports", "r1")));
+    await assertFails(deleteDoc(doc(admin, "reports", "r1")));
+    await assertFails(setDoc(doc(admin, "adminAuditLogs", "forged"), { actorId: "boss" }));
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "adminAuditLogs", "trusted"), {
+        actorId: "boss",
+        action: "review_listings",
+        targetCollection: "listings",
+        targetId: "l1",
+        createdAt: Timestamp.now(),
+      });
+    });
+    await assertSucceeds(getDoc(doc(admin, "adminAuditLogs", "trusted")));
+    await assertFails(getDoc(doc(user, "adminAuditLogs", "trusted")));
   });
 
   it("denies client access to unimplemented interaction collections", async () => {

@@ -58,6 +58,12 @@ export type ReportRecord = {
 
 type FirestoreModule = typeof import("firebase/firestore");
 
+type ModerationRequest =
+  | { action: "review"; kind: "businesses" | "listings"; id: string; status: "approved" | "rejected" }
+  | { action: "dismissReport"; reportId: string };
+
+let functionsEmulatorConnected = false;
+
 async function context() {
   const client = await initFirebase();
   if (!client) throw new Error("Opportunities require Firebase to be configured.");
@@ -114,12 +120,23 @@ const newestFirst = <T extends { createdAt: Date }>(items: T[]) =>
   items.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
 export async function isAdmin(): Promise<boolean> {
-  try {
-    const { db, uid, fs } = await context();
-    return (await fs.getDoc(fs.doc(db, "admins", uid))).exists();
-  } catch {
-    return false;
+  const { db, uid, fs } = await context();
+  return (await fs.getDoc(fs.doc(db, "admins", uid))).exists();
+}
+
+async function callModeration(request: ModerationRequest) {
+  const client = await initFirebase();
+  if (!client) throw new Error("Moderation requires Firebase to be configured.");
+  if (!client.auth.currentUser) throw new Error("You must be signed in.");
+
+  const { connectFunctionsEmulator, getFunctions, httpsCallable } = await import("firebase/functions");
+  const functions = getFunctions(client.app, "us-central1");
+  if (import.meta.env.VITE_USE_FIREBASE_EMULATORS === "true" && !functionsEmulatorConnected) {
+    connectFunctionsEmulator(functions, "127.0.0.1", 5001);
+    functionsEmulatorConnected = true;
   }
+
+  await httpsCallable<ModerationRequest, { ok: boolean }>(functions, "moderateMarketplace")(request);
 }
 
 export async function getMyBusiness(): Promise<Business | null> {
@@ -202,8 +219,7 @@ export async function listPendingListings(): Promise<Listing[]> {
 }
 
 export async function reviewItem(kind: "businesses" | "listings", id: string, status: "approved" | "rejected") {
-  const { db, fs } = await context();
-  await fs.updateDoc(fs.doc(db, kind, id), { status, reviewedAt: fs.serverTimestamp() });
+  await callModeration({ action: "review", kind, id, status });
 }
 
 export async function listReports(): Promise<ReportRecord[]> {
@@ -221,6 +237,5 @@ export async function listReports(): Promise<ReportRecord[]> {
 }
 
 export async function dismissReport(reportId: string) {
-  const { db, fs } = await context();
-  await fs.deleteDoc(fs.doc(db, "reports", reportId));
+  await callModeration({ action: "dismissReport", reportId });
 }
