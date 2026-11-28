@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  assertFails,
+  assertSucceeds,
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
@@ -187,18 +189,27 @@ describe("Auth and profile flows against local Firebase emulators", () => {
       location: "New York, NY",
     });
 
+    await saveUserProfile(user.uid, hydratedProfile);
+    const publicRef = doc(client.firestore, "publicProfiles", user.uid);
+    expect((await getDoc(publicRef)).data()?.discoverable).toBe(false);
+    const otherMember = testEnvironment.authenticatedContext("other-member").firestore();
+    await assertFails(getDoc(doc(otherMember, "publicProfiles", user.uid)));
+
     await saveUserProfile(user.uid, hydratedProfile, {
       discoverable: true,
       shared: ["bio"],
     });
     const savedProfile = await getDoc(doc(client.firestore, "profiles", user.uid));
     expect(savedProfile.data()?.entertainmentCategories).toEqual(["Music"]);
-    const publicProfile = await getDoc(doc(client.firestore, "publicProfiles", user.uid));
+    expect(savedProfile.data()?.createdAt).toBe(legacyProfile.createdAt);
+    const publicProfile = await assertSucceeds(getDoc(doc(otherMember, "publicProfiles", user.uid)));
     expect(publicProfile.data()).toMatchObject({
       entertainmentCategories: ["Music"],
       bio: "Loaded from the previous single-category profile schema.",
+      city: "",
       discoverable: true,
     });
+    expect(publicProfile.data()).not.toHaveProperty("location");
     expect(publicProfile.data()).not.toHaveProperty("gender");
     expect(publicProfile.data()).not.toHaveProperty("email");
   });
