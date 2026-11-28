@@ -1,5 +1,17 @@
-import { describe, expect, it } from "vitest";
-import { isUnread, matchIdFor, otherMember, previewText, validateMessage } from "./messages";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { isUnread, matchIdFor, otherMember, previewText, tryCreateMatch, validateMessage } from "./messages";
+
+const firestore = vi.hoisted(() => ({
+  getDoc: vi.fn(),
+  setDoc: vi.fn(),
+  doc: vi.fn(() => "match-reference"),
+  serverTimestamp: vi.fn(() => "timestamp"),
+}));
+
+vi.mock("./firebaseClient", () => ({
+  initFirebase: async () => ({ auth: { currentUser: { uid: "a" } }, firestore: {} }),
+}));
+vi.mock("firebase/firestore", () => firestore);
 
 describe("messages helpers", () => {
   it("builds the same match id regardless of order and finds the other member", () => {
@@ -7,6 +19,26 @@ describe("messages helpers", () => {
     expect(matchIdFor("a", "b")).toBe("a_b");
     expect(otherMember("a_b", "a")).toBe("b");
     expect(otherMember("a_b", "b")).toBe("a");
+  });
+
+  describe("match creation errors", () => {
+    beforeEach(() => {
+      vi.clearAllMocks();
+    });
+
+    it("propagates read failures rather than treating them as a missing match", async () => {
+      const error = Object.assign(new Error("Service unavailable"), { code: "unavailable" });
+      firestore.getDoc.mockRejectedValue(error);
+      await expect(tryCreateMatch("a", "b")).rejects.toBe(error);
+      expect(firestore.setDoc).not.toHaveBeenCalled();
+    });
+
+    it("tries to create a match when rules deny reading a nonexistent match", async () => {
+      firestore.getDoc.mockRejectedValue(Object.assign(new Error("Permission denied"), { code: "permission-denied" }));
+      firestore.setDoc.mockResolvedValue(undefined);
+      await expect(tryCreateMatch("a", "b")).resolves.toBe(true);
+      expect(firestore.setDoc).toHaveBeenCalledOnce();
+    });
   });
 
   it("validates and previews message text", () => {

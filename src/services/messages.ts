@@ -75,8 +75,9 @@ export async function tryCreateMatch(userId: string, otherId: string): Promise<b
 
   try {
     if ((await getDoc(reference)).exists()) return false;
-  } catch {
-    // Not readable means it doesn't exist yet.
+  } catch (error) {
+    // Rules deny a read of a match that does not exist yet.
+    if (!(error instanceof Error && "code" in error && error.code === "permission-denied")) throw error;
   }
 
   try {

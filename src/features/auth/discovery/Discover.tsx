@@ -94,14 +94,17 @@ export default function Discover() {
 
     window.setTimeout(() => {
       recordSwipe(userId, top.userId, action)
-        .then(() => {
+        .then(async () => {
           swiped.current?.add(top.userId);
           if (action === "like") {
-            tryCreateMatch(userId, top.userId)
-              .then((created) => {
-                if (created) setMatched({ id: matchIdFor(userId, top.userId), name: top.displayName || "this member" });
-              })
-              .catch((matchError: unknown) => console.error("Unable to check for a match:", matchError));
+            try {
+              const created = await tryCreateMatch(userId, top.userId);
+              if (created) setMatched({ id: matchIdFor(userId, top.userId), name: top.displayName || "this member" });
+            } catch (matchError) {
+              console.error("Unable to check for a match:", matchError);
+              setNotice("Your choice was saved, but we couldn't check for a match. Please try again.");
+              return;
+            }
           }
           const remaining = queue.length - 1;
           setQueue((current) => current.filter((profile) => profile.userId !== top.userId));

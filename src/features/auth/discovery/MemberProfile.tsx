@@ -64,13 +64,22 @@ export default function MemberProfile() {
     const userId = getCurrentUserId();
     if (!userId || saving) return;
     setSaving(true);
+    setNotice("");
     try {
       await recordSwipe(userId, memberId, action);
-      const matched = action === "like" ? await tryCreateMatch(userId, memberId).catch(() => false) : false;
-      navigate(matched ? `/chat/${matchIdFor(userId, memberId)}` : "/discover");
     } catch (error) {
       console.error("Unable to save swipe:", error);
       setNotice("We couldn't save that choice. Please try again.");
+      setSaving(false);
+      return;
+    }
+
+    try {
+      const matched = action === "like" ? await tryCreateMatch(userId, memberId) : false;
+      navigate(matched ? `/chat/${matchIdFor(userId, memberId)}` : "/discover");
+    } catch (error) {
+      console.error("Unable to check for a match:", error);
+      setNotice("Your choice was saved, but we couldn't check for a match. Please try again.");
       setSaving(false);
     }
   };
