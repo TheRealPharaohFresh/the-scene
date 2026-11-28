@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
 
 import SplashScreen from "../features/splash/SplashScreen";
 import ProtectedRoute from "../components/ui/layout/ProtectedRoute";
@@ -9,6 +9,7 @@ import "./App.css";
 
 const Login = lazy(() => import("../features/auth/Login"));
 const Register = lazy(() => import("../features/auth/Register"));
+const ResetPassword = lazy(() => import("../features/auth/ResetPassword"));
 const CreateProfile = lazy(() => import("../features/auth/onboarding/CreateProfile"));
 const Dashboard = lazy(() => import("../features/auth/dashboard/Dashboard"));
 const Profile = lazy(() => import("../features/auth/profile/Profile"));
@@ -25,6 +26,9 @@ const Chat = lazy(() => import("../features/messages/Chat"));
 const Terms = lazy(() => import("../features/legal/Legal").then((m) => ({ default: m.Terms })));
 const Privacy = lazy(() => import("../features/legal/Legal").then((m) => ({ default: m.Privacy })));
 const Discover = lazy(() => import("../features/auth/discovery/Discover"));
+const LocationSimulation = import.meta.env.DEV && import.meta.env.VITE_LOCATION_SIMULATION === "true"
+  ? lazy(() => import("../features/auth/discovery/LocationSimulation"))
+  : null;
 
 function HomeRedirect() {
   const [authReady, setAuthReady] = useState(false);
@@ -86,6 +90,27 @@ function HomeRedirect() {
   return <Navigate to={hasCompletedProfile(userId) ? "/discover" : "/create-profile"} replace />;
 }
 
+function NotFound() {
+  return (
+    <main
+      style={{
+        minHeight: "100dvh",
+        display: "grid",
+        placeContent: "center",
+        gap: 12,
+        padding: 24,
+        background: "#050408",
+        color: "#F5F4F2",
+        textAlign: "center",
+      }}
+    >
+      <h1 style={{ margin: 0 }}>Page not found</h1>
+      <p style={{ margin: 0 }}>That page may have moved or no longer exists.</p>
+      <Link to="/" style={{ color: "#F5F4F2" }}>Return to The Scene</Link>
+    </main>
+  );
+}
+
 function App() {
   const [showSplash, setShowSplash] = useState(true);
 
@@ -104,7 +129,9 @@ function App() {
       ) : (
         <Suspense fallback={<SplashScreen />}>
           <Routes>
+            {LocationSimulation ? <Route path="/dev/location-discovery" element={<LocationSimulation />} /> : null}
             <Route path="/login" element={<Login />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/register" element={<Register />} />
@@ -229,6 +256,7 @@ function App() {
               }
             />
             <Route path="/" element={<HomeRedirect />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
       )}

@@ -100,3 +100,11 @@ export const entertainmentRoles = {
 
 export type EntertainmentCategory = keyof typeof entertainmentRoles;
 export type EntertainmentRole = (typeof entertainmentRoles)[EntertainmentCategory][number];
+
+export function rolesForCategories(categories: readonly EntertainmentCategory[]): string[] {
+  const roles = new Set<string>();
+  for (const category of categories) {
+    for (const role of entertainmentRoles[category]) roles.add(role);
+  }
+  return [...roles];
+}

@@ -7,6 +7,7 @@ const profile: UserProfile = {
   displayName: " Nova ",
   gender: "Female",
   entertainmentCategory: "Music",
+  entertainmentCategories: ["Music"],
   roles: ["Producer"],
   bio: " Makes beats. ",
   stateCode: "ny",
@@ -25,6 +26,7 @@ describe("buildPublicProfile", () => {
       userId: "u1",
       displayName: "Nova",
       entertainmentCategory: "Music",
+      entertainmentCategories: ["Music"],
       roles: ["Producer"],
       bio: "Makes beats.",
       stateCode: "NY",
@@ -56,11 +58,49 @@ describe("buildPublicProfile", () => {
       profilePhotoUrl: "https://example.com/a.png",
       discoverable: false,
     });
-    expect(() => buildPublicProfile({ ...profile, entertainmentCategory: undefined }, "u1", true)).toThrow();
+    expect(() => buildPublicProfile({
+      ...profile,
+      entertainmentCategory: undefined,
+      entertainmentCategories: [],
+    }, "u1", true)).toThrow();
+  });
+
+  it("exposes every selected field while preserving a primary legacy category", () => {
+    const result = buildPublicProfile({
+      ...profile,
+      entertainmentCategory: "Music",
+      entertainmentCategories: ["Music", "Film"],
+      roles: ["Producer", "Actor"],
+    }, "u1", true);
+
+    expect(result.entertainmentCategory).toBe("Music");
+    expect(result.entertainmentCategories).toEqual(["Music", "Film"]);
+    expect(result.roles).toEqual(["Producer", "Actor"]);
   });
 });
 
 describe("normalizePublicProfile", () => {
+  it("reconstructs public photo URLs from compact Storage references", () => {
+    const bucket = "the-scene.firebasestorage.app";
+    const photo = "photo0001.jpg:0123456789abcdef0123456789abcdef";
+
+    expect(normalizePublicProfile({
+      discoverable: true,
+      entertainmentCategory: "Music",
+      photos: [photo],
+    }, "u2", bucket)?.photos).toEqual([
+      `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/users%2Fu2%2Fphotos%2Fphoto0001.jpg?alt=media&token=0123456789abcdef0123456789abcdef`,
+    ]);
+  });
+
+  it("does not render unowned or malformed public photo values", () => {
+    expect(normalizePublicProfile({
+      discoverable: true,
+      entertainmentCategory: "Music",
+      photos: ["https://example.com/photo.jpg", "../someone/photo.jpg:token"],
+    }, "u2", "the-scene.firebasestorage.app")?.photos).toEqual([]);
+  });
+
   it("rejects hidden or malformed documents and sanitizes the rest", () => {
     expect(normalizePublicProfile({ discoverable: false, entertainmentCategory: "Music" }, "u2")).toBeNull();
     expect(normalizePublicProfile({ discoverable: true, entertainmentCategory: "Nope" }, "u2")).toBeNull();
@@ -77,5 +117,24 @@ describe("normalizePublicProfile", () => {
         "u2",
       ),
     ).toMatchObject({ userId: "u2", displayName: "Kai", roles: ["DJ"], lookingFor: ["Friends"], bio: "" });
+  });
+
+  it("reads legacy scalar categories and normalizes multi-field profiles", () => {
+    expect(normalizePublicProfile({
+      discoverable: true,
+      entertainmentCategory: "Music",
+    }, "legacy")).toMatchObject({
+      entertainmentCategory: "Music",
+      entertainmentCategories: ["Music"],
+    });
+
+    expect(normalizePublicProfile({
+      discoverable: true,
+      entertainmentCategory: "Music",
+      entertainmentCategories: ["Music", "Film"],
+    }, "multi")).toMatchObject({
+      entertainmentCategory: "Music",
+      entertainmentCategories: ["Music", "Film"],
+    });
   });
 });

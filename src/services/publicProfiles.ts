@@ -10,7 +10,8 @@ import {
 } from "../types/profile";
 import { normalizeProfileUrl } from "../features/auth/validation";
 import { initFirebase } from "./firebaseClient";
-import type { QueryConstraint } from "firebase/firestore";
+import { normalizePhotoUrl } from "./photos";
+import type { QueryFilterConstraint, QueryNonFilterConstraint } from "firebase/firestore";
 
 export const DISCOVERY_PAGE_SIZE = 12;
 
@@ -41,14 +42,20 @@ export function buildPublicProfile(
   discoverable: boolean,
   sharedFields: readonly ShareableField[] = DEFAULT_SHARED_FIELDS,
 ): PublicProfile {
-  if (!profile.entertainmentCategory) throw new Error("An entertainment category is required.");
+  const entertainmentCategories = profile.entertainmentCategories?.length
+    ? [...profile.entertainmentCategories]
+    : profile.entertainmentCategory
+      ? [profile.entertainmentCategory]
+      : [];
+  if (!entertainmentCategories.length) throw new Error("At least one entertainment field is required.");
   const shared = SHAREABLE_FIELDS.filter((field) => sharedFields.includes(field));
   const has = (field: ShareableField) => shared.includes(field);
 
   const publicProfile: PublicProfile = {
     userId,
     displayName: profile.displayName?.trim() || profile.nickname?.trim() || "",
-    entertainmentCategory: profile.entertainmentCategory,
+    entertainmentCategory: entertainmentCategories[0],
+    entertainmentCategories,
     roles: [...profile.roles],
     bio: has("bio") ? profile.bio.trim() : "",
     stateCode: profile.stateCode?.trim().toUpperCase() ?? "",
@@ -97,15 +104,26 @@ function normalizeLinks(value: unknown): PublicLinks | undefined {
   return { portfolioUrl: safeUrl(value.portfolioUrl) ?? "", socialMedia };
 }
 
-export function normalizePublicProfile(value: unknown, userId: string): PublicProfile | null {
+export function normalizePublicProfile(value: unknown, userId: string, storageBucket = ""): PublicProfile | null {
   if (!isRecord(value) || value.discoverable !== true) return null;
-  const category = value.entertainmentCategory;
-  if (typeof category !== "string" || !Object.hasOwn(entertainmentRoles, category)) return null;
+  const rawCategories = Array.isArray(value.entertainmentCategories)
+    ? [...new Set(value.entertainmentCategories.filter((category): category is EntertainmentCategory =>
+      typeof category === "string" && Object.hasOwn(entertainmentRoles, category),
+    ))]
+    : [];
+  const legacyCategory = value.entertainmentCategory;
+  const categories = rawCategories.length
+    ? rawCategories
+    : typeof legacyCategory === "string" && Object.hasOwn(entertainmentRoles, legacyCategory)
+      ? [legacyCategory as EntertainmentCategory]
+      : [];
+  if (!categories.length) return null;
 
   const profile: PublicProfile = {
     userId,
     displayName: stringOrEmpty(value.displayName),
-    entertainmentCategory: category as EntertainmentCategory,
+    entertainmentCategory: categories[0],
+    entertainmentCategories: categories,
     roles: Array.isArray(value.roles)
       ? value.roles.filter((role): role is string => typeof role === "string").slice(0, 20)
       : [],
@@ -130,7 +148,7 @@ export function normalizePublicProfile(value: unknown, userId: string): PublicPr
   if (photo) profile.profilePhotoUrl = photo;
   if (Array.isArray(value.photos)) {
     profile.photos = value.photos
-      .map(safeUrl)
+      .map((item) => normalizePhotoUrl(item, userId, storageBucket))
       .filter((url): url is string => Boolean(url))
       .slice(0, 6);
   }
@@ -159,12 +177,15 @@ export async function fetchPublicProfile(userId: string): Promise<PublicProfile 
   if (!client) throw new Error("Profiles require Firebase to be configured.");
   const { doc, getDoc } = await import("firebase/firestore");
   const snapshot = await getDoc(doc(client.firestore, "publicProfiles", userId));
-  return snapshot.exists() ? normalizePublicProfile(snapshot.data(), userId) : null;
+  return snapshot.exists()
+    ? normalizePublicProfile(snapshot.data(), userId, client.app.options.storageBucket ?? "")
+    : null;
 }
 
 // Rules cannot filter results, so every query must include discoverable == true.
-// Default document-ID ordering keeps paging deterministic without composite indexes;
-// the lookingFor filter and self-exclusion run on the client.
+// Legacy category records are matched by the scalar field; newer records use the
+// category array. Role-plus-category filters apply category matching client-side
+// because Firestore permits only one array-contains clause per query.
 export async function searchPublicProfiles(
   filters: DiscoveryFilters,
   currentUserId: string,
@@ -176,27 +197,48 @@ export async function searchPublicProfiles(
     throw new Error("You must be signed in to browse profiles.");
   }
 
-  const { collection, getDocs, limit, query, startAfter, where } = await import("firebase/firestore");
-  const constraints: QueryConstraint[] = [where("discoverable", "==", true)];
-  if (filters.category) constraints.push(where("entertainmentCategory", "==", filters.category));
-  if (filters.stateCode) constraints.push(where("stateCode", "==", filters.stateCode));
-  if (filters.role) constraints.push(where("roles", "array-contains", filters.role));
-  if (cursor) constraints.push(startAfter(cursor as Parameters<typeof startAfter>[0]));
-  constraints.push(limit(DISCOVERY_PAGE_SIZE));
-
-  const snapshot = await getDocs(query(collection(client.firestore, "publicProfiles"), ...constraints));
+  const { and, collection, getDocs, limit, or, query, startAfter, where } = await import("firebase/firestore");
   const profiles: PublicProfile[] = [];
-  for (const document of snapshot.docs) {
-    if (document.id === currentUserId) continue;
-    const profile = normalizePublicProfile(document.data(), document.id);
-    if (!profile) continue;
-    if (filters.lookingFor && !profile.lookingFor.includes(filters.lookingFor)) continue;
-    profiles.push(profile);
+  let pageCursor = cursor;
+  let hasMore = true;
+  while (profiles.length < DISCOVERY_PAGE_SIZE && hasMore) {
+    const queryFilters: QueryFilterConstraint[] = [where("discoverable", "==", true)];
+    if (filters.category && !filters.role) {
+      queryFilters.push(
+        or(
+          where("entertainmentCategory", "==", filters.category),
+          where("entertainmentCategories", "array-contains", filters.category),
+        ),
+      );
+    }
+    if (filters.stateCode) queryFilters.push(where("stateCode", "==", filters.stateCode));
+    if (filters.role) queryFilters.push(where("roles", "array-contains", filters.role));
+    const constraints: QueryNonFilterConstraint[] = [];
+    if (pageCursor) constraints.push(startAfter(pageCursor as Parameters<typeof startAfter>[0]));
+    constraints.push(limit(DISCOVERY_PAGE_SIZE));
+
+    const snapshot = await getDocs(
+      query(collection(client.firestore, "publicProfiles"), and(...queryFilters), ...constraints),
+    );
+    hasMore = snapshot.docs.length === DISCOVERY_PAGE_SIZE;
+    pageCursor = snapshot.docs.at(-1) ?? pageCursor;
+    for (const document of snapshot.docs) {
+      if (document.id === currentUserId) continue;
+      const profile = normalizePublicProfile(
+        document.data(),
+        document.id,
+        client.app.options.storageBucket ?? "",
+      );
+      if (!profile) continue;
+      if (filters.category && filters.role && !profile.entertainmentCategories.includes(filters.category)) continue;
+      if (filters.lookingFor && !profile.lookingFor.includes(filters.lookingFor)) continue;
+      profiles.push(profile);
+    }
   }
 
   return {
-    profiles,
-    cursor: snapshot.docs.at(-1) ?? null,
-    hasMore: snapshot.docs.length === DISCOVERY_PAGE_SIZE,
+    profiles: profiles.slice(0, DISCOVERY_PAGE_SIZE),
+    cursor: pageCursor,
+    hasMore,
   };
 }

@@ -14,6 +14,12 @@
     var(--scene-bg);
 }
 
+.auth-page--single {
+  grid-template-columns: minmax(0, 480px);
+  justify-content: center;
+  gap: 0;
+}
+
 .auth-story {
   position: relative;
   min-height: min(660px, 78vh);

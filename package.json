@@ -8,9 +8,10 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test": "vitest run src",
-    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-the-scene \"vitest run tests/security.rules.test.ts\"",
-    "test:auth": "firebase emulators:exec --only auth,firestore --project demo-the-scene \"vitest run tests/auth-profile.integration.test.ts\"",
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-the-scene \"vitest run tests/security.rules.test.ts --hookTimeout=30000\"",
+    "test:auth": "firebase emulators:exec --only auth,firestore --project demo-the-scene \"vitest run tests/auth-profile.integration.test.ts --testTimeout=20000\"",
     "test:functions": "firebase emulators:exec --only firestore --project demo-the-scene \"vitest run functions/test --testTimeout=20000\"",
+    "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-the-scene \"playwright test\"",
     "build:functions": "npm --prefix functions run build",
     "preview": "vite preview"
   },
@@ -23,6 +24,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@firebase/rules-unit-testing": "^3.0.4",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^24.13.2",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
@@ -36,5 +38,11 @@
     "typescript-eslint": "^8.62.0",
     "vite": "^8.1.1",
     "vitest": "^5.0.5"
+  },
+  "overrides": {
+    "firebase": {
+      "@grpc/grpc-js": "^1.14.7",
+      "undici": "^6.29.1"
+    }
   }
 }

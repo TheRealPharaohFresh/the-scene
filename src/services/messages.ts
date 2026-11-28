@@ -51,7 +51,7 @@ function toMatch(id: string, data: Record<string, unknown>, userId: string): Mat
     otherUserId: otherMember(id, userId),
     createdAt: millis(data.createdAt),
     lastMessageAt: millis(data.lastMessageAt),
-    lastMessageText: typeof data.lastMessageText === "string" ? data.lastMessageText : "",
+    lastMessageText: typeof data.lastMessageText === "string" ? previewText(data.lastMessageText) : "",
     lastSenderId: typeof data.lastSenderId === "string" ? data.lastSenderId : "",
   };
 }
@@ -85,6 +85,7 @@ export async function tryCreateMatch(userId: string, otherId: string): Promise<b
       createdAt: serverTimestamp(),
       lastMessageAt: serverTimestamp(),
       lastMessageText: "",
+      lastMessageId: "",
       lastSenderId: "",
     });
     return true;
@@ -177,14 +178,16 @@ export async function sendMessage(userId: string, matchId: string, text: string)
   const { collection, doc, serverTimestamp, writeBatch } = await import("firebase/firestore");
   const trimmed = text.trim();
   const batch = writeBatch(client.firestore);
-  batch.set(doc(collection(client.firestore, "matches", matchId, "messages")), {
+  const messageRef = doc(collection(client.firestore, "matches", matchId, "messages"));
+  batch.set(messageRef, {
     senderId: userId,
     text: trimmed,
     createdAt: serverTimestamp(),
   });
   batch.update(doc(client.firestore, "matches", matchId), {
     lastMessageAt: serverTimestamp(),
-    lastMessageText: previewText(trimmed),
+    lastMessageText: trimmed,
+    lastMessageId: messageRef.id,
     lastSenderId: userId,
   });
   await batch.commit();

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   assertFails,
   assertSucceeds,
@@ -41,6 +41,7 @@ const validProfile = (userId: string) => ({
   displayName: "A Creative",
   gender: "Prefer not to say",
   entertainmentCategory: "Music",
+  entertainmentCategories: ["Music"],
   roles: ["Producer"],
   bio: "Creative professional.",
   stateCode: "NY",
@@ -55,6 +56,7 @@ const publicProfileFor = (profile: ReturnType<typeof validProfile>, discoverable
   userId: profile.userId,
   displayName: profile.displayName,
   entertainmentCategory: profile.entertainmentCategory,
+  entertainmentCategories: profile.entertainmentCategories,
   roles: profile.roles,
   bio: profile.bio,
   stateCode: profile.stateCode,
@@ -122,10 +124,34 @@ describe("Firestore and Storage security rules", () => {
     );
   });
 
+  it("accepts roles from any selected field but rejects roles without a selected field", async () => {
+    const db = testEnvironment.authenticatedContext("owner").firestore();
+    const profile = {
+      ...validProfile("owner"),
+      entertainmentCategory: "Music",
+      entertainmentCategories: ["Music", "Film"],
+      roles: ["Producer", "Actor"],
+    };
+    await assertSucceeds(setDoc(doc(db, "profiles", "owner"), profile));
+    await assertFails(
+      setDoc(doc(db, "profiles", "owner"), {
+        ...profile,
+        entertainmentCategories: ["Music"],
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db, "profiles", "owner"), {
+        ...profile,
+        entertainmentCategories: ["Music", "Music"],
+      }),
+    );
+  });
+
   it("prevents changing profile ownership or creation time and prevents profile deletion", async () => {
     const db = testEnvironment.authenticatedContext("owner").firestore();
     const profileRef = doc(db, "profiles", "owner");
     await assertSucceeds(setDoc(profileRef, validProfile("owner")));
+    await assertSucceeds(updateDoc(profileRef, { bio: "Updated without changing ownership." }));
 
     await assertFails(updateDoc(profileRef, { userId: "other" }));
     await assertFails(updateDoc(profileRef, { createdAt: "changed" }));
@@ -530,12 +556,11 @@ describe("Firestore and Storage security rules", () => {
     await assertFails(setDoc(doc(db, "matches", "forged"), { participants: ["owner"] }));
   });
 
-  const photoUrl = (uid: string, name: string) =>
-    `https://firebasestorage.googleapis.com/v0/b/${projectId}.appspot.com/o/users%2F${uid}%2Fphotos%2F${name}.jpg?alt=media&token=t`;
+  const photoReference = (id: string) => `${id}.jpg:0123456789abcdef0123456789abcdef`;
 
-  it("validates photo lists on private profiles and mirrors them publicly", async () => {
+  it("enforces photo list count, types, uniqueness, and public mirroring", async () => {
     const db = testEnvironment.authenticatedContext("owner").firestore();
-    const write = (photos: string[], publicPhotos = photos) => {
+    const write = (photos: (string | number)[], publicPhotos = photos) => {
       const profile = { ...validProfile("owner"), photos };
       const batch = writeBatch(db);
       batch.set(doc(db, "profiles", "owner"), profile);
@@ -545,14 +570,13 @@ describe("Firestore and Storage security rules", () => {
       });
       return batch.commit();
     };
-    const urls = (n: number) => Array.from({ length: n }, (_, i) => photoUrl("owner", `photo000${i}`));
+    const photos = (n: number) => Array.from({ length: n }, (_, i) => photoReference(`photo000${i}`));
 
-    await assertSucceeds(write(urls(6)));
-    await assertFails(write(urls(7)));
-    await assertFails(write([photoUrl("someone", "photo0001")]));
-    await assertFails(write(["https://example.com/a.jpg"]));
-    await assertFails(write([urls(1)[0], urls(1)[0]]));
-    await assertFails(write(urls(2), urls(1)));
+    await assertSucceeds(write(photos(6)));
+    await assertFails(write(photos(7)));
+    await assertFails(write([123]));
+    await assertFails(write([photoReference("photo0001"), photoReference("photo0001")]));
+    await assertFails(write(photos(2), photos(1)));
   });
 
   it("limits Storage photos to owner-created small images and signed-in reads", async () => {
@@ -587,6 +611,7 @@ describe("Firestore and Storage security rules", () => {
       createdAt: serverTimestamp(),
       lastMessageAt: serverTimestamp(),
       lastMessageText: "",
+      lastMessageId: "",
       lastSenderId: "",
     });
     const like = (db: typeof aDb, uid: string, target: string, action = "like") =>
@@ -601,15 +626,23 @@ describe("Firestore and Storage security rules", () => {
     await assertSucceeds(like(bDb, "bob", "alice"));
     await assertFails(setDoc(doc(cDb, "matches", "alice_bob"), matchData()));
     await assertFails(setDoc(doc(bDb, "matches", "bob_alice"), { ...matchData(), users: ["bob", "alice"] }));
-    await assertSucceeds(setDoc(doc(bDb, "matches", "alice_bob"), matchData()));
+    const creationAttempts = await Promise.allSettled([
+      setDoc(doc(aDb, "matches", "alice_bob"), matchData()),
+      setDoc(doc(bDb, "matches", "alice_bob"), matchData()),
+    ]);
+    expect(creationAttempts.filter((attempt) => attempt.status === "fulfilled")).toHaveLength(1);
+    await assertFails(setDoc(doc(aDb, "matches", "alice_bob"), matchData()));
 
     await assertSucceeds(getDoc(doc(aDb, "matches", "alice_bob")));
     await assertFails(getDoc(doc(cDb, "matches", "alice_bob")));
     await assertFails(getDocs(query(collection(cDb, "matches"))));
 
-    const send = (db: typeof aDb, uid: string, text: string) => {
+    const send = (db: typeof aDb, uid: string, text: string, messageId?: string) => {
       const batch = writeBatch(db);
-      batch.set(doc(collection(db, "matches", "alice_bob", "messages")), {
+      const messageRef = messageId
+        ? doc(db, "matches", "alice_bob", "messages", messageId)
+        : doc(collection(db, "matches", "alice_bob", "messages"));
+      batch.set(messageRef, {
         senderId: uid,
         text,
         createdAt: serverTimestamp(),
@@ -617,11 +650,21 @@ describe("Firestore and Storage security rules", () => {
       batch.update(doc(db, "matches", "alice_bob"), {
         lastMessageAt: serverTimestamp(),
         lastMessageText: text,
+        lastMessageId: messageRef.id,
         lastSenderId: uid,
       });
       return batch.commit();
     };
-    await assertSucceeds(send(aDb, "alice", "hello"));
+    await assertSucceeds(send(aDb, "alice", "hello", "first-message"));
+    await assertFails(send(aDb, "alice", "hello", "first-message"));
+    await assertFails(
+      updateDoc(doc(aDb, "matches", "alice_bob"), {
+        lastMessageAt: serverTimestamp(),
+        lastMessageText: "forged preview",
+        lastMessageId: "missing-message",
+        lastSenderId: "alice",
+      }),
+    );
     await assertFails(send(cDb, "carol", "intruder"));
     await assertFails(send(aDb, "bob", "forged sender"));
     await assertFails(send(aDb, "alice", ""));
@@ -662,9 +705,60 @@ describe("Firestore and Storage security rules", () => {
         createdAt: serverTimestamp(),
         lastMessageAt: serverTimestamp(),
         lastMessageText: "",
+        lastMessageId: "",
         lastSenderId: "",
       }),
     );
+  });
+
+  it("denies chat history reads after either member blocks the other", async () => {
+    const aDb = testEnvironment.authenticatedContext("alice").firestore();
+    const bDb = testEnvironment.authenticatedContext("bob").firestore();
+    for (const [db, uid, target] of [[aDb, "alice", "bob"], [bDb, "bob", "alice"]] as const) {
+      await assertSucceeds(
+        setDoc(doc(db, "swipes", uid, "items", target), {
+          targetId: target,
+          action: "like",
+          createdAt: serverTimestamp(),
+        }),
+      );
+    }
+
+    await assertSucceeds(
+      setDoc(doc(aDb, "matches", "alice_bob"), {
+        users: ["alice", "bob"],
+        createdAt: serverTimestamp(),
+        lastMessageAt: serverTimestamp(),
+        lastMessageText: "",
+        lastMessageId: "",
+        lastSenderId: "",
+      }),
+    );
+
+    const messageRef = doc(collection(aDb, "matches", "alice_bob", "messages"));
+    const batch = writeBatch(aDb);
+    batch.set(messageRef, {
+      senderId: "alice",
+      text: "hello",
+      createdAt: serverTimestamp(),
+    });
+    batch.update(doc(aDb, "matches", "alice_bob"), {
+      lastMessageAt: serverTimestamp(),
+      lastMessageText: "hello",
+      lastMessageId: messageRef.id,
+      lastSenderId: "alice",
+    });
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(getDocs(collection(bDb, "matches", "alice_bob", "messages")));
+
+    await assertSucceeds(
+      setDoc(doc(bDb, "blocks", "bob", "items", "alice"), {
+        targetId: "alice",
+        createdAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(getDocs(collection(aDb, "matches", "alice_bob", "messages")));
+    await assertFails(getDocs(collection(bDb, "matches", "alice_bob", "messages")));
   });
 
   it("denies all Storage uploads outside the photos folder", async () => {

@@ -70,7 +70,7 @@ export default function PhotoManager({ photos, onChange, onRemove }: Props) {
   };
 
   return (
-    <fieldset style={{ border: "1px solid rgba(245,244,242,0.2)", borderRadius: 14, padding: 14, margin: 0, minWidth: 0 }}>
+    <fieldset className="profile-photo-manager" style={{ border: "1px solid rgba(245,244,242,0.2)", borderRadius: 14, padding: 14, margin: 0, minWidth: 0 }}>
       <legend>Photos</legend>
       <p style={{ margin: "0 0 10px", fontSize: 13, opacity: 0.8 }}>
         Your first photo is your profile photo. Add up to {MAX_PHOTOS}. Photos are resized, stripped of location data,

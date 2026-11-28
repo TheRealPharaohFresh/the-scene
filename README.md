@@ -7,7 +7,7 @@ The Scene is an early-stage web app for adults in the entertainment industry. Th
 ## Current capabilities and limitations
 
 - **Implemented:** core email/password auth, profile onboarding/view/edit, owner-only profile persistence, opt-in public profiles, discovery, member blocks/reports, rules-authorized matching/chat, community groups/events, and manually reviewed business listings. A local Cloud Functions v2 callable now handles admin review/dismiss actions and writes audit events. These features are not all production-tested or release-ready.
-- **Not done:** browser UI end-to-end and offline/error-path testing, server-enforced block filtering for discovery, comprehensive moderation/appeals, account deletion, reviewed legal/safety/support content, and production deployment. See [`ROADMAP.md`](./ROADMAP.md) for the phase-by-phase checklist and launch gates.
+- **Not done:** comprehensive browser coverage, server-enforced block filtering for discovery, moderation/appeals, account deletion, reviewed legal/safety/support content, and production deployment. See [`ROADMAP.md`](./ROADMAP.md) for the phase-by-phase checklist and launch gates.
 - Firebase email/password registration and login.
 - Registration requires a self-attestation that the user is at least 18. This is **not** identity or age verification; launch remains blocked pending owner/legal approval.
 - Firebase auth-state restore, profile-completion lookup, sign-out, and Firebase password-reset email flow.
@@ -29,13 +29,27 @@ The Scene is an early-stage web app for adults in the entertainment industry. Th
 
 See [`ROADMAP.md`](./ROADMAP.md) for the audited status matrix, phase gates, exact blockers, and owner actions.
 
+## Local location discovery simulation
+
+To try mock distance-based discovery, start the Vite development server with
+`VITE_LOCATION_SIMULATION=true npm run dev` and open `/dev/location-discovery`.
+The page uses fictional Atlanta-area profiles and the existing card's initials
+placeholder. Choose a mock viewer, a distance radius, or disable that viewer's
+sharing to explore the results. Distances are calculated from the mock
+coordinates and sorted nearest first; opted-out profiles have no distance and
+are excluded by radius filters. The setting is in-memory only.
+
+The route is unavailable in production builds and is disabled by default.
+No device location is requested and no data is sent to Firebase. Real consent,
+location storage, protected distance queries, and geolocation remain planned.
+
 ## Stack
 
 - React, TypeScript, Vite, React Router
 - Firebase Authentication and Cloud Firestore
 - Firebase Cloud Storage supports profile-photo flows under restrictive checked-in rules; live use still depends on approved project setup and deployment.
 - The profile form uses a small local US state/territory list and a free-text city field to avoid bundling a global city database.
-- Vitest covers focused profile validation, Auth/profile emulator flows, Firestore/Storage rules, and trusted moderation handlers against the Firestore emulator. UI browser journeys, offline behavior, and live Firebase have not been tested.
+- Vitest covers focused profile validation, Auth/profile emulator flows, Firestore/Storage rules, and trusted moderation handlers against the Firestore emulator. Playwright covers core browser journeys against local emulators; real-device behavior, true offline operation, and live Firebase remain unverified.
 
 ## Local setup
 
@@ -58,6 +72,8 @@ Fill the Firebase client configuration values from an **owner-approved non-produ
 `VITE_FIREBASE_STORAGE_BUCKET` and `VITE_FIREBASE_MESSAGING_SENDER_ID` are optional. `VITE_FIREBASE_MEASUREMENT_ID` is optional. `.env` is ignored by git; `.env.example` contains placeholders only. Do not put service-account credentials or other privileged secrets in Vite environment variables.
 
 The Firebase owner must enable Email/Password Authentication and create the Firestore database in the selected project. The repository does not prove that Firebase services/rules are configured in any remote project.
+
+The app's `/reset-password` route completes Firebase password-reset action links carrying `mode=resetPassword` and `oobCode`. Configure the Firebase Authentication password-reset email template to use this app as its action handler; the default Firebase-hosted handler will not automatically open this route. This project-specific setting has not been configured or verified remotely.
 
 ## Emulator workflow
 
@@ -101,7 +117,7 @@ npm run test:rules
 npm run test:functions
 ```
 
-The rules test suite uses Auth-mocked identities and checks owner-only profile access, profile validation, account self-attestation, denied direct moderation writes, and Storage rules. The Functions suite checks callable-handler authentication/admin authorization, request validation, moderation state changes, report dismissal, and audit records against the Firestore emulator. The Auth/profile suite exercises registration, attestation persistence, profile create/update/reload, sign-in/out, auth-state restore, and reset-email requests. Emulator suites do not replace browser UI journeys or live Firebase verification.
+The rules test suite uses Auth-mocked identities and checks owner-only profile access, profile validation, account self-attestation, denied direct moderation writes, and Storage rules. The Functions suite checks callable-handler authentication/admin authorization, request validation, moderation state changes, report dismissal, and audit records against the Firestore emulator. The Auth/profile suite exercises registration, attestation persistence, profile create/update/reload, sign-in/out, auth-state restore, and reset-email requests. Playwright covers registration/profile onboarding and reload, password-reset completion, login/network errors, protected-route access, and the 404 page against local emulators. These suites do not replace broader browser coverage or live Firebase verification.
 Run the suites one at a time because they share emulator ports.
 
 ## Commands
@@ -113,16 +129,17 @@ npm run lint      # Run ESLint
 npm test          # Run focused Vitest unit tests
 npm run test:rules # Run Firestore/Storage rules tests in local emulators
 npm run test:functions # Test trusted moderation handlers in the Firestore emulator
+npm run test:e2e # Run Chromium browser workflows against Auth/Firestore emulators
 npm run build:functions # Type-check/build the Cloud Functions source locally
 npm run test:auth  # Run Auth/profile integration tests in local emulators
 npm run preview   # Preview the production bundle locally
 ```
 
-The tests cover profile validation, Auth/profile emulator flows, Firestore/Storage rules, and trusted moderation handlers. They do not replace browser UI journeys, offline/error-path testing, or production Firebase verification.
+The tests cover profile validation, Auth/profile emulator flows, Firestore/Storage rules, trusted moderation handlers, and the listed browser journeys. They do not replace broader UI, real-device, or production Firebase verification.
 
 ## Dependency audit
 
-The non-forced `npm audit fix` updated semver-compatible dependencies, including React Router. The current full dependency audit reports 12 advisories (6 moderate, 6 high); the production-only audit reports 11 (6 moderate, 5 high) through Firebase's nested `@grpc/grpc-js` and `undici` packages. The additional full-audit finding is associated with the rules-test dependency and Firebase SDK version. npm's forced fix proposes downgrading Firebase to 9.14.0; that change was not applied. The exposure of the production transitive packages in the browser runtime has not been assessed. Resolve and review the advisories before production launch; do not claim the dependency tree is vulnerability-free.
+The non-forced `npm audit fix` updated semver-compatible packages; same-major overrides pin patched `@grpc/grpc-js` and `undici` versions required by the current Firebase SDK. At the last check, both `npm audit` and `npm --prefix functions audit` reported zero vulnerabilities. Re-run audits when dependencies change; a clean automated audit does not replace a broader security review.
 
 ## Data and security model in this repository
 
@@ -148,7 +165,7 @@ Do not deploy the Storage rules until the owner enables Storage/Blaze. Before an
 
 ## Launch blockers
 
-Before a public launch, the owner must approve the age-assurance approach, legal/privacy/safety content, support contact, retention and deletion policy, moderation and incident response, and the production Firebase configuration. The app already implements opt-in discovery, rules-authorized mutual matching and messaging, and basic reporting/blocking; remaining launch work includes browser/offline testing, server-enforced discovery block filtering, moderation and deletion workflows, and reviewed legal/safety content. These repository features have not been approved or verified for production exposure.
+Before a public launch, the owner must approve the age-assurance approach, legal/privacy/safety content, support contact, retention and deletion policy, moderation and incident response, and the production Firebase configuration. The app already implements opt-in discovery, rules-authorized mutual matching and messaging, and basic reporting/blocking; remaining launch work includes broader browser testing, server-enforced discovery block filtering, moderation and deletion workflows, and reviewed legal/safety content. These repository features have not been approved or verified for production exposure.
 
 ### What remains, in order
 

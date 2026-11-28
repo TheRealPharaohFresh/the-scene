@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { doc, getDoc } from "firebase/firestore";
+import {
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from "@firebase/rules-unit-testing";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import {
   getCurrentUserId,
   listenForAuthState,
@@ -16,6 +22,13 @@ import type { UserProfile } from "../src/types/profile";
 
 const projectId = "demo-the-scene";
 let authEmulatorAccountsUrl: string;
+const testEnvironmentPromise = initializeTestEnvironment({
+  projectId,
+  firestore: {
+    rules: readFileSync(resolve(process.cwd(), "firestore.rules"), "utf8"),
+  },
+});
+let testEnvironment: RulesTestEnvironment;
 
 function validProfile(userId: string): UserProfile {
   return {
@@ -34,13 +47,15 @@ function validProfile(userId: string): UserProfile {
   };
 }
 
-beforeAll(() => {
+beforeAll(async () => {
   vi.stubEnv("VITE_FIREBASE_API_KEY", "demo-api-key");
   vi.stubEnv("VITE_FIREBASE_AUTH_DOMAIN", "localhost");
   vi.stubEnv("VITE_FIREBASE_PROJECT_ID", projectId);
   vi.stubEnv("VITE_FIREBASE_APP_ID", "demo-app-id");
+  vi.stubEnv("VITE_FIREBASE_STORAGE_BUCKET", `${projectId}.appspot.com`);
   vi.stubEnv("VITE_USE_FIREBASE_EMULATORS", "true");
   authEmulatorAccountsUrl = `http://127.0.0.1:9099/emulator/v1/projects/${projectId}/accounts`;
+  testEnvironment = await testEnvironmentPromise;
 });
 
 afterEach(async () => {
@@ -50,9 +65,11 @@ afterEach(async () => {
   if (!response.ok) {
     throw new Error(`Could not clear local Auth emulator test accounts: ${response.status}.`);
   }
+  await testEnvironment.clearFirestore();
 });
 
-afterAll(() => {
+afterAll(async () => {
+  await testEnvironment.cleanup();
   vi.unstubAllEnvs();
 });
 
@@ -76,7 +93,9 @@ describe("Auth and profile flows against local Firebase emulators", () => {
     expect(accountSnapshot.data()?.adultAttested).toBe(true);
     expect(accountSnapshot.data()?.adultAttestedAt).toBeDefined();
 
-    const profile = validProfile(registeredUser.uid);
+    const bucket = `${projectId}.appspot.com`;
+    const photoUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/users%2F${registeredUser.uid}%2Fphotos%2Fphoto0001.jpg?alt=media&token=0123456789abcdef0123456789abcdef`;
+    const profile = { ...validProfile(registeredUser.uid), photos: [photoUrl] };
     await saveUserProfile(registeredUser.uid, profile);
     await saveUserProfile(registeredUser.uid, {
       ...profile,
@@ -94,6 +113,7 @@ describe("Auth and profile flows against local Firebase emulators", () => {
       displayName: "Demo Creative",
       city: "Brooklyn",
       bio: "Updated against the local Firestore emulator.",
+      photos: [photoUrl],
     });
 
     let unsubscribe: () => void = () => {};
@@ -127,5 +147,59 @@ describe("Auth and profile flows against local Firebase emulators", () => {
         adultAttested: false,
       }),
     ).rejects.toThrow("at least 18");
+  });
+
+  it("hydrates a legacy scalar-category profile and rewrites it with the current schema", async () => {
+    const user = await registerUser({
+      username: "legacy-creative",
+      email: `legacy-${randomUUID()}@example.test`,
+      firstName: "Legacy",
+      lastName: "Creative",
+      password: "Test-password-123",
+      adultAttested: true,
+    });
+    const client = await initFirebase();
+    if (!client) throw new Error("Firebase emulator client did not initialize.");
+
+    const legacyProfile = {
+      userId: user.uid,
+      displayName: "Legacy Creative",
+      gender: "Prefer not to say",
+      entertainmentCategory: "Music",
+      roles: ["Producer"],
+      bio: "Loaded from the previous single-category profile schema.",
+      location: "New York, NY",
+      portfolioUrl: "",
+      socialMedia: { instagram: "" },
+      lookingFor: ["Networking"],
+      createdAt: new Date().toISOString(),
+    };
+    await testEnvironment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "profiles", user.uid), legacyProfile);
+    });
+
+    const hydratedProfile = await fetchUserProfile(user.uid);
+    if (!hydratedProfile) throw new Error("The legacy profile was not loaded.");
+    expect(hydratedProfile).toMatchObject({
+      entertainmentCategory: "Music",
+      entertainmentCategories: ["Music"],
+      roles: ["Producer"],
+      location: "New York, NY",
+    });
+
+    await saveUserProfile(user.uid, hydratedProfile, {
+      discoverable: true,
+      shared: ["bio"],
+    });
+    const savedProfile = await getDoc(doc(client.firestore, "profiles", user.uid));
+    expect(savedProfile.data()?.entertainmentCategories).toEqual(["Music"]);
+    const publicProfile = await getDoc(doc(client.firestore, "publicProfiles", user.uid));
+    expect(publicProfile.data()).toMatchObject({
+      entertainmentCategories: ["Music"],
+      bio: "Loaded from the previous single-category profile schema.",
+      discoverable: true,
+    });
+    expect(publicProfile.data()).not.toHaveProperty("gender");
+    expect(publicProfile.data()).not.toHaveProperty("email");
   });
 });

@@ -19,13 +19,13 @@ export default function Filters({ filters, onChange }: Props) {
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(190px, 100%), 1fr))", gap: 14 }}>
       <BaseSelect
         name="filter-category"
-        label="Category"
+        label="Field"
         value={category}
         onChange={(value) =>
           onChange({ ...filters, category: value as EntertainmentCategory | "", role: "" })
         }
         options={[
-          { value: "", label: "Any category" },
+          { value: "", label: "Any field" },
           ...Object.keys(entertainmentRoles).map((name) => ({ value: name, label: name })),
         ]}
       />

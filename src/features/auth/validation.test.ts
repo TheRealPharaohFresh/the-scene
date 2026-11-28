@@ -10,6 +10,7 @@ function validProfile(): UserProfile {
     displayName: "A Creative",
     gender: "Prefer not to say",
     entertainmentCategory: "Music",
+    entertainmentCategories: ["Music"],
     roles: ["Producer"],
     bio: "Creative professional.",
     stateCode: "NY",
@@ -47,6 +48,20 @@ describe("validateUserProfile", () => {
     const profile = validProfile();
     profile.roles = ["Administrator"];
     expect(validateUserProfile(profile, userId)).toContain("roles");
+  });
+
+  it("accepts roles from any selected field and rejects invalid field combinations", () => {
+    const profile = validProfile();
+    profile.entertainmentCategories = ["Music", "Film"];
+    profile.roles = ["Producer", "Actor"];
+    expect(validateUserProfile(profile, userId)).toBeNull();
+
+    profile.roles = ["Showrunner"];
+    expect(validateUserProfile(profile, userId)).toContain("roles");
+
+    profile.roles = ["Producer"];
+    profile.entertainmentCategories = ["Music", "Music"];
+    expect(validateUserProfile(profile, userId)).toContain("fields");
   });
 
   it("rejects duplicate roles and preferences", () => {

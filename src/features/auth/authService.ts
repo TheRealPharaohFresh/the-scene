@@ -273,6 +273,30 @@ export async function sendPasswordReset(email: string) {
   }
 }
 
+export async function completePasswordReset(oobCode: string, password: string) {
+  const code = oobCode.trim();
+  if (!code) throw new Error("The password reset link is invalid or incomplete.");
+  if (password.length < 6) throw new Error("Password must be at least 6 characters long.");
+
+  const client = await initFirebase();
+  if (!client?.auth) {
+    throw new Error("Firebase auth is not configured. Please add your Firebase environment variables.");
+  }
+
+  const { confirmPasswordReset } = await import("firebase/auth");
+  try {
+    await confirmPasswordReset(client.auth, code, password);
+  } catch (error) {
+    const errorCode = firebaseErrorCode(error);
+    if (errorCode === "auth/expired-action-code" || errorCode === "auth/invalid-action-code") {
+      throw new Error("This password reset link is invalid or has expired. Request a new one.", {
+        cause: error,
+      });
+    }
+    throw error;
+  }
+}
+
 export async function logoutUser() {
   const client = await initFirebase();
   if (client?.auth) {

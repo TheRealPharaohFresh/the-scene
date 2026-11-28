@@ -11,7 +11,7 @@ export type SocialMediaLinks = {
   website?: string;
 };
 
-// Optional fields the owner can choose to share. Nickname, category, roles and
+// Optional fields the owner can choose to share. Nickname, fields, roles and
 // state are always part of a discoverable profile.
 export const SHAREABLE_FIELDS = ["bio", "location", "lookingFor", "links"] as const;
 export type ShareableField = (typeof SHAREABLE_FIELDS)[number];
@@ -28,6 +28,7 @@ export type PublicProfile = {
   userId: string;
   displayName: string;
   entertainmentCategory: EntertainmentCategory;
+  entertainmentCategories: EntertainmentCategory[];
   roles: string[];
   bio: string;
   stateCode: string;
@@ -47,6 +48,7 @@ export type UserProfile = {
   nickname?: string;
   gender: GenderOption;
   entertainmentCategory?: EntertainmentCategory;
+  entertainmentCategories?: EntertainmentCategory[];
   roles: string[];
   bio: string;
   stateCode?: string;

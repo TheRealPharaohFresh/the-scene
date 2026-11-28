@@ -28,16 +28,16 @@ The Scene helps adults in entertainment discover collaborators, build profession
 | Repository lint | Verified complete | `npm run lint` passes after the current changes. |
 | Profile input validation unit tests | Verified complete | `npm test -- --reporter=verbose`: 11 URL/schema validation tests pass. |
 | Dependency vulnerability scan | Partial | A non-forced `npm audit fix` patched React Router to 7.18.4. Full audit reports 12 advisories (6 moderate, 6 high), including a test-only rules-unit-testing finding; production-only audit remains 11 (6 moderate, 5 high) through Firebase's nested `@grpc/grpc-js`/`undici`. `npm audit fix --force` proposes downgrading Firebase to 9.14.0 and was not run. |
-| Registration, login, auth restore, logout, password reset | Partial | Emulator tests pass for registration, attestation persistence, login/logout, auth restore, profile create/update/reload, and reset-email request. Browser journeys, offline/error paths, reset-link completion, and live Firebase remain unverified. |
+| Registration, login, auth restore, logout, password reset | Partial | Emulator tests pass for registration, attestation persistence, login/logout, auth restore, profile create/update/reload, and reset-email request. Browser tests cover onboarding/profile editing, reset-link completion, invalid credentials, offline failure, and unauthorized routes; live Firebase remains unverified. |
 | 18+ eligibility | Partial | Registration requires a stored adult self-attestation. Owner selected to keep launch blocked until legal review; this is not independent age verification. |
-| Profile create/view/edit persistence | Partial | Owner-only persistence and editing are implemented; emulator tests cover create/update/reload but not legacy schemas, browser UI, or cross-device production behavior. |
-| Firebase auth/profile error states | Partial | Auth/profile core emulator flows pass. Offline, invalid-credential, and network failure behavior still need coverage. |
+| Profile create/view/edit persistence | Partial | Owner-only persistence and editing are implemented; emulator tests cover create/update/reload and browser tests cover profile creation/editing. Legacy schemas and cross-device production behavior remain unverified. |
+| Firebase auth/profile error states | Partial | Auth/profile core emulator flows pass. Browser tests cover invalid credentials and offline authentication failure; live network behavior remains unverified. |
 | Firestore and Storage privacy/validation rules | Partial | Seven Firestore/Storage rules tests pass locally, including owner privacy, schema validation, immutable ownership/creation, denied social writes, and deny-all uploads. Nothing has been deployed. |
 | Cloud Storage | Blocked | Upload UI is unavailable and repository rules deny all Storage access. Owner must approve billing/setup and a tested upload/removal flow before enabling it. |
-| Discovery/search | Partial | `publicProfiles/{uid}` is an owner-controlled, field-limited projection; the Discover UI supports opt-in, filters, bounded pages, and retry/empty/error states. Block filtering is client-side, relevance ranking and browser journey tests are missing. |
-| Likes, passes, mutual matches | Partial | Private swipe records and mutual-match creation are implemented; Firestore rules validate mutual likes and block state. These actions remain client-to-Firestore; App Check, rate limiting, and concurrency/abuse coverage are missing. |
-| Blocking/reporting/moderation | Partial | Members can block and report; current admin review/dismiss mutations use a local-only callable backend and create protected audit records. Server-enforced discovery blocks, broader moderation actions, appeals, retention, and abuse controls are missing. |
-| Messaging/notifications | Partial | Match-scoped, participant-only real-time chat and in-app unread state are implemented and rules-tested. Push/email, unmatch, message reporting, and complete blocked/deleted-account handling are missing. |
+| Discovery/search | Partial | `publicProfiles/{uid}` is an owner-controlled, field-limited projection; the Discover UI supports opt-in, filters, bounded pages, and retry/empty/error states. The emulator-backed browser journey now verifies discovery through match, chat, and blocked-message denial. Block filtering is client-side and relevance ranking remains unimplemented. |
+| Likes, passes, mutual matches | Partial | Private swipe records and mutual-match creation are implemented; Firestore rules validate mutual likes and block state, and the two-member browser journey verifies mutual matching. These actions remain client-to-Firestore; App Check, rate limiting, and broader concurrency/abuse coverage are missing. |
+| Blocking/reporting/moderation | Partial | Members can block and report; current admin review/dismiss mutations use a local-only callable backend and create protected audit records. A browser journey verifies that blocking denies further message writes. Server-enforced discovery blocks, broader moderation actions, appeals, retention, and abuse controls are missing. |
+| Messaging/notifications | Partial | Match-scoped, participant-only real-time chat and in-app unread state are implemented and rules-tested; the browser journey verifies sending a message and blocked-message denial. Push/email, unmatch, message reporting, and complete blocked/deleted-account handling are missing. |
 | Business accounts and opportunities | Partial | Business applications, listing submission/review, approved-listing browsing, and reporting exist. Review mutations are callable-only in the local backend. Company teams/roles, substantive verification, applications/applicant management, and production backend deployment are missing. |
 | Trusted backend | Partial | A Node.js 22 Firebase Functions v2 callable handles admin review/dismiss actions locally, verifies console-seeded admin status in a transaction, and writes append-only audit events. Emulator tests pass; deployment and App Check remain unapproved/unconfigured. |
 | Founding 2,000 membership cap and review queue | Planned (Phase 7A) | Specified only; nothing implemented. Needs the trusted-backend/billing decision, admin authorization, and answers to the open policy questions before work starts. |
@@ -66,7 +66,7 @@ The Scene helps adults in entertainment discover collaborators, build profession
 - [x] Add profile schema/URL validation and server-side rule validation for owner writes.
 - [x] Add profile editing and loading/error/retry feedback.
 - [x] Run emulator-backed registration, login, logout, auth restore, reset-email request, profile create/update/reload, and self-attestation persistence tests.
-- [ ] Test onboarding UI, reset-link completion, invalid credentials, offline/network failure, and browser unauthorized-access behavior.
+- [x] Test onboarding UI, reset-link completion, invalid credentials, offline/network failure, and browser unauthorized-access behavior.
 - [x] Add isolated Firestore/Storage rule-test cases using the `demo-the-scene` emulator project ID.
 - [x] Run the Auth/profile and Firestore/Storage emulator suites using the isolated `demo-the-scene` project ID.
 - [ ] Verify the adult eligibility policy with the owner/legal reviewer; self-attestation is not age verification.
@@ -105,6 +105,17 @@ The Scene helps adults in entertainment discover collaborators, build profession
 - [ ] Add relevance ranking and browser UI journey coverage.
 - [x] Use bounded queries and loading, empty, error, and retry states. Current queries use deterministic document-ID ordering and do not require a composite index.
 - **Gate:** Discovery is implemented for the current model, but public launch remains blocked on server-enforced blocking and the broader safety/legal launch gates.
+
+### Location-Based Discovery & Distance System
+
+**Priority: HIGH — Status: Planned / Not Yet Implemented.** A separate development-only mock simulation does not implement the production feature.
+
+- [ ] Request browser Geolocation API permission explicitly and allow users to opt in or disable location sharing without collecting location without consent.
+- [ ] Securely store location in Firebase with owner-only access to precise coordinates; design and test a trusted way to return approximate distance without exposing coordinates or precise locations.
+- [ ] Calculate distances using the Haversine formula and display approximate distances on profile cards.
+- [ ] Add nearby discovery, 5/10/25/50/100-mile filters, and nearest-first sorting; exclude members who have not opted in from distance-based results.
+- [ ] Provide location-sharing privacy controls and update consenting users' location when they open or actively use the app; do not implement background tracking in the initial version.
+- [ ] Add geohash-based scalable geographic queries, authorization, privacy, consent, and integration tests before production use.
 
 ## Phase 5 — Likes, matching, and interaction state
 

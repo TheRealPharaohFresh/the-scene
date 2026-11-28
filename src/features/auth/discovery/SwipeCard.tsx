@@ -34,9 +34,10 @@ type Props = {
   exiting: SwipeAction | null;
   onSwipe: (action: SwipeAction) => void;
   onOpen?: () => void;
+  distanceMiles?: number;
 };
 
-export default function SwipeCard({ profile, interactive, exiting, onSwipe, onOpen }: Props) {
+export default function SwipeCard({ profile, interactive, exiting, onSwipe, onOpen, distanceMiles }: Props) {
   const [dx, setDx] = useState(0);
   const [dragging, setDragging] = useState(false);
   const startX = useRef(0);
@@ -87,7 +88,7 @@ export default function SwipeCard({ profile, interactive, exiting, onSwipe, onOp
   return (
     <article
       className="discover-card"
-      aria-label={`${name}, ${profile.entertainmentCategory}`}
+      aria-label={`${name}, ${profile.entertainmentCategories.join(", ")}`}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -143,9 +144,14 @@ export default function SwipeCard({ profile, interactive, exiting, onSwipe, onOp
         >
           <h2 style={{ margin: 0, fontSize: 28, lineHeight: 1.15 }}>{name}</h2>
           <p style={{ margin: "4px 0 0", opacity: 0.9 }}>
-            {profile.entertainmentCategory}
+            {profile.entertainmentCategories.join(" · ")}
             {location ? ` · ${location}` : ""}
           </p>
+          {distanceMiles !== undefined ? (
+            <p style={{ margin: "4px 0 0", opacity: 0.9 }}>
+              📍 Approximately {distanceMiles.toFixed(1)} miles away
+            </p>
+          ) : null}
         </div>
         {photos.length > 1 ? (
           <div aria-hidden="true" style={{ position: "absolute", top: 10, left: 12, right: 12, display: "flex", gap: 4 }}>

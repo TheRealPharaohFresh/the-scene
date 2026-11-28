@@ -49,7 +49,7 @@ export function Privacy() {
   return (
     <Page title="Privacy Policy">
       <h2 style={section}>What we collect</h2>
-      <p>Your email and sign-in details, your profile (name, category, roles, bio, state and city, links, photos), your likes, passes, matches and messages, forum activity, reports and blocks.</p>
+      <p>Your email and sign-in details, your profile (name, entertainment fields, roles, bio, state and city, links, photos), your likes, passes, matches and messages, forum activity, reports and blocks.</p>
       <h2 style={section}>What others can see</h2>
       <p>Your public profile is shown in Discover only if you turn discovery on, and only the fields you choose to share. Your email is never shown. Messages are visible only to you and the person you matched with. Event addresses are shown only to the host and members who RSVP going. Photos are visible to signed-in members.</p>
       <h2 style={section}>Your choices</h2>

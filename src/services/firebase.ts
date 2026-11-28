@@ -9,7 +9,7 @@ import type {
 import { normalizeProfileUrl, validateUserProfile } from "../features/auth/validation";
 import { initFirebase } from "./firebaseClient";
 import { buildPublicProfile } from "./publicProfiles";
-import { MAX_PHOTOS } from "./photos";
+import { MAX_PHOTOS, normalizePhotoUrl, photoReferenceFromUrl } from "./photos";
 
 const PROFILE_STORAGE_PREFIX = "the-scene-profile-";
 const genders: readonly GenderOption[] = ["Male", "Female", "Non-binary", "Prefer not to say"];
@@ -41,9 +41,23 @@ function safeStoredImageUrl(value: unknown): string | undefined {
   }
 }
 
-function normalizeStoredProfile(value: unknown, userId: string): UserProfile {
+function normalizeStoredProfile(
+  value: unknown,
+  userId: string,
+  storageBucket = "",
+  allowLegacyPhotoUrls = false,
+): UserProfile {
   const data = isRecord(value) ? value : {};
   const rawCategory = typeof data.entertainmentCategory === "string" ? data.entertainmentCategory : "";
+  const rawCategories = Array.isArray(data.entertainmentCategories)
+    ? [...new Set(data.entertainmentCategories.filter((category): category is string => typeof category === "string")
+      .filter(isEntertainmentCategory))]
+    : [];
+  const categories = rawCategories.length
+    ? rawCategories
+    : isEntertainmentCategory(rawCategory)
+      ? [rawCategory]
+      : [];
   const socialData = isRecord(data.socialMedia) ? data.socialMedia : {};
   const socialMedia: SocialMediaLinks = {};
 
@@ -58,7 +72,8 @@ function normalizeStoredProfile(value: unknown, userId: string): UserProfile {
     gender: isGenderOption(data.gender)
       ? data.gender
       : "Prefer not to say",
-    entertainmentCategory: isEntertainmentCategory(rawCategory) ? rawCategory : undefined,
+    entertainmentCategory: categories[0],
+    entertainmentCategories: categories,
     roles: Array.isArray(data.roles)
       ? data.roles.filter((role): role is string => typeof role === "string").slice(0, 20)
       : [],
@@ -79,7 +94,10 @@ function normalizeStoredProfile(value: unknown, userId: string): UserProfile {
     ...(Array.isArray(data.photos)
       ? {
           photos: data.photos
-            .map(safeStoredImageUrl)
+            .map((photo) => (
+              normalizePhotoUrl(photo, userId, storageBucket)
+              ?? (allowLegacyPhotoUrls ? safeStoredImageUrl(photo) : undefined)
+            ))
             .filter((url): url is string => Boolean(url))
             .slice(0, MAX_PHOTOS),
         }
@@ -100,11 +118,22 @@ async function saveProfileToFirestore(userId: string, profile: UserProfile, disc
 
   const { firestore } = client;
   const { doc, serverTimestamp, writeBatch } = await import("firebase/firestore");
+  const storedPhotos = profile.photos?.map((url) => {
+    const bucket = client.app.options.storageBucket;
+    if (!bucket) throw new Error("Photo uploads require Firebase Storage to be configured.");
+    return photoReferenceFromUrl(url, userId, bucket);
+  });
+  const storedProfile = {
+    ...profile,
+    ...(storedPhotos ? { photos: storedPhotos } : {}),
+  };
+  const publicProfile = buildPublicProfile(profile, userId, discoverable, shared);
   // Written together so the public copy can never exist without, or drift from, the private profile.
   const batch = writeBatch(firestore);
-  batch.set(doc(firestore, "profiles", userId), profile);
+  batch.set(doc(firestore, "profiles", userId), storedProfile);
   batch.set(doc(firestore, "publicProfiles", userId), {
-    ...buildPublicProfile(profile, userId, discoverable, shared),
+    ...publicProfile,
+    ...(storedPhotos ? { photos: storedPhotos } : {}),
     updatedAt: serverTimestamp(),
   });
   await batch.commit();
@@ -122,16 +151,38 @@ async function fetchProfileFromFirestore(userId: string) {
   const ref = doc(firestore, "profiles", userId);
   const snap = await getDoc(ref);
   if (!snap.exists()) return null;
-  return normalizeStoredProfile(snap.data(), userId);
+  return normalizeStoredProfile(snap.data(), userId, client.app.options.storageBucket ?? "");
 }
 
 export async function saveUserProfile(userId: string, profile: UserProfile, options: { discoverable?: boolean; shared?: readonly ShareableField[] } = {}) {
   if (!userId) throw new Error("User ID is required to save a profile.");
 
-  const { nickname, photos, ...profileFields } = profile;
+  const {
+    nickname,
+    photos,
+    location: rawLocation,
+    profilePhotoUrl: rawProfilePhotoUrl,
+    coverPhotoUrl: rawCoverPhotoUrl,
+    ...profileFields
+  } = profile;
+  const entertainmentCategories = profile.entertainmentCategories?.length
+    ? [...profile.entertainmentCategories]
+    : profile.entertainmentCategory
+      ? [profile.entertainmentCategory]
+      : [];
   const cleanPhotos = photos?.map((url) => normalizeOptionalUrl(url)).filter(Boolean).slice(0, MAX_PHOTOS);
+  const profilePhotoUrl = cleanPhotos?.[0] ?? normalizeOptionalUrl(rawProfilePhotoUrl);
+  const coverPhotoUrl = normalizeOptionalUrl(rawCoverPhotoUrl);
+  const location = rawLocation?.trim() ?? "";
+  const socialMedia: SocialMediaLinks = {};
+  for (const key of socialMediaKeys) {
+    const url = normalizeOptionalUrl(profile.socialMedia?.[key]);
+    if (url) socialMedia[key] = url;
+  }
   const normalizedProfile: UserProfile = {
     ...profileFields,
+    entertainmentCategory: entertainmentCategories[0],
+    entertainmentCategories,
     ...(cleanPhotos ? { photos: cleanPhotos } : {}),
     userId,
     displayName: profile.displayName?.trim() || profile.nickname?.trim() || "",
@@ -139,17 +190,11 @@ export async function saveUserProfile(userId: string, profile: UserProfile, opti
     bio: profile.bio.trim(),
     stateCode: profile.stateCode?.trim().toUpperCase() ?? "",
     city: profile.city?.trim() ?? "",
-    location: profile.location?.trim() ?? "",
+    ...(location ? { location } : {}),
     portfolioUrl: normalizeOptionalUrl(profile.portfolioUrl),
-    profilePhotoUrl: cleanPhotos ? (cleanPhotos[0] ?? "") : normalizeOptionalUrl(profile.profilePhotoUrl),
-    coverPhotoUrl: normalizeOptionalUrl(profile.coverPhotoUrl),
-    socialMedia: {
-      instagram: normalizeOptionalUrl(profile.socialMedia?.instagram),
-      tiktok: normalizeOptionalUrl(profile.socialMedia?.tiktok),
-      youtube: normalizeOptionalUrl(profile.socialMedia?.youtube),
-      twitter: normalizeOptionalUrl(profile.socialMedia?.twitter),
-      website: normalizeOptionalUrl(profile.socialMedia?.website),
-    },
+    ...(profilePhotoUrl ? { profilePhotoUrl } : {}),
+    ...(coverPhotoUrl ? { coverPhotoUrl } : {}),
+    socialMedia,
   };
   const validationError = validateUserProfile(normalizedProfile, userId);
   if (validationError) throw new Error(validationError);
@@ -179,7 +224,7 @@ export async function fetchUserProfile(userId: string) {
   const raw = window.localStorage.getItem(`${PROFILE_STORAGE_PREFIX}${userId}`);
   if (!raw) return null;
   try {
-    return normalizeStoredProfile(JSON.parse(raw) as unknown, userId);
+    return normalizeStoredProfile(JSON.parse(raw) as unknown, userId, "", true);
   } catch {
     throw new Error("The saved local profile is invalid and could not be loaded.");
   }

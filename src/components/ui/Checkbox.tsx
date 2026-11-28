@@ -20,11 +20,16 @@ type CheckboxProps = {
   checked: boolean;
   onChange: () => void;
   name: string;
+  className?: string;
 };
 
-export function CheckboxItem({ label, checked, onChange, name }: CheckboxProps) {
+export function CheckboxItem({ label, checked, onChange, name, className }: CheckboxProps) {
+  const classes = [className, checked ? "checkbox-item--checked" : ""].filter(Boolean).join(" ");
   return (
-    <label style={{ ...wrapperStyle, border: checked ? "1px solid #F7326D" : "1px solid rgba(245,244,242,0.15)" }}>
+    <label
+      className={classes}
+      style={{ ...wrapperStyle, border: checked ? "1px solid #F7326D" : "1px solid rgba(245,244,242,0.15)" }}
+    >
       <input
         type="checkbox"
         name={name}

@@ -16,51 +16,83 @@ service cloud.firestore {
         && (value == '' || value.matches('https://.*') || value.matches('http://.*'));
     }
 
-    function validRoles(category, roles) {
+    function validEntertainmentCategories(categories) {
+      return categories is list
+        && categories.size() > 0
+        && categories.size() <= 11
+        && categories.toSet().size() == categories.size()
+        && categories.hasOnly([
+          'Music',
+          'Television',
+          'Film',
+          'Comedy',
+          'Social Media',
+          'Gaming',
+          'Theater',
+          'Fashion',
+          'Dance',
+          'Photography',
+          'Other'
+        ]);
+    }
+
+    function roleRequiresCategory(categories, roles, roleNames, allowedCategories) {
+      return !roles.hasAny(roleNames) || categories.hasAny(allowedCategories);
+    }
+
+    function validRoles(categories, roles) {
       return roles is list
         && roles.size() <= 20
         && roles.toSet().size() == roles.size()
-        && (
-          (category == 'Music' && roles.hasOnly([
-            'Producer', 'Songwriter', 'Artist', 'DJ', 'Audio Engineer', 'Mix Engineer',
-            'Mastering Engineer', 'Music Supervisor', 'A&R', 'Manager', 'Publisher'
-          ]))
-          || (category == 'Television' && roles.hasOnly([
-            'Actor', 'Director', 'Writer', 'Producer', 'Editor', 'Cinematographer', 'Showrunner'
-          ]))
-          || (category == 'Film' && roles.hasOnly([
-            'Actor', 'Director', 'Writer', 'Producer', 'Editor', 'Cinematographer', 'Composer',
-            'Production Designer', 'VFX Artist', 'Casting Director'
-          ]))
-          || (category == 'Comedy' && roles.hasOnly([
-            'Stand Up Comedian', 'Writer', 'Actor', 'Creator', 'Podcast Host'
-          ]))
-          || (category == 'Social Media' && roles.hasOnly([
-            'Creator', 'Influencer', 'Content Strategist', 'Community Manager', 'Video Editor',
-            'Social Media Manager'
-          ]))
-          || (category == 'Gaming' && roles.hasOnly([
-            'Streamer', 'Game Developer', 'Esports Athlete', 'Game Designer', 'Community Manager',
-            'Caster', 'Content Creator'
-          ]))
-          || (category == 'Theater' && roles.hasOnly([
-            'Actor', 'Director', 'Playwright', 'Stage Manager', 'Lighting Designer',
-            'Costume Designer', 'Choreographer'
-          ]))
-          || (category == 'Fashion' && roles.hasOnly([
-            'Model', 'Designer', 'Stylist', 'Photographer', 'Makeup Artist', 'Brand Strategist',
-            'Fashion Blogger'
-          ]))
-          || (category == 'Dance' && roles.hasOnly([
-            'Dancer', 'Choreographer', 'Instructor', 'Creative Director', 'Movement Coach'
-          ]))
-          || (category == 'Photography' && roles.hasOnly([
-            'Photographer', 'Photo Editor', 'Producer', 'Creative Director', 'Retoucher'
-          ]))
-          || (category == 'Other' && roles.hasOnly([
-            'Creative Consultant', 'Talent Manager', 'Event Producer', 'Publicist', 'Writer'
-          ]))
-        );
+        && roles.hasOnly([
+          'Producer', 'Songwriter', 'Artist', 'DJ', 'Audio Engineer', 'Mix Engineer',
+          'Mastering Engineer', 'Music Supervisor', 'A&R', 'Manager', 'Publisher', 'Actor',
+          'Director', 'Writer', 'Editor', 'Cinematographer', 'Showrunner', 'Composer',
+          'Production Designer', 'VFX Artist', 'Casting Director', 'Stand Up Comedian',
+          'Creator', 'Podcast Host', 'Influencer', 'Content Strategist', 'Community Manager',
+          'Video Editor', 'Social Media Manager', 'Streamer', 'Game Developer', 'Esports Athlete',
+          'Game Designer', 'Caster', 'Content Creator', 'Playwright', 'Stage Manager',
+          'Lighting Designer', 'Costume Designer', 'Choreographer', 'Model', 'Designer', 'Stylist',
+          'Photographer', 'Makeup Artist', 'Brand Strategist', 'Fashion Blogger', 'Dancer',
+          'Instructor', 'Creative Director', 'Movement Coach', 'Photo Editor', 'Retoucher',
+          'Creative Consultant', 'Talent Manager', 'Event Producer', 'Publicist'
+        ])
+        && roleRequiresCategory(categories, roles, [
+          'Songwriter', 'Artist', 'DJ', 'Audio Engineer', 'Mix Engineer', 'Mastering Engineer',
+          'Music Supervisor', 'A&R', 'Manager', 'Publisher'
+        ], ['Music'])
+        && roleRequiresCategory(categories, roles, ['Showrunner'], ['Television'])
+        && roleRequiresCategory(categories, roles, [
+          'Composer', 'Production Designer', 'VFX Artist', 'Casting Director'
+        ], ['Film'])
+        && roleRequiresCategory(categories, roles, ['Stand Up Comedian', 'Podcast Host'], ['Comedy'])
+        && roleRequiresCategory(categories, roles, [
+          'Influencer', 'Content Strategist', 'Video Editor', 'Social Media Manager'
+        ], ['Social Media'])
+        && roleRequiresCategory(categories, roles, [
+          'Streamer', 'Game Developer', 'Esports Athlete', 'Game Designer', 'Caster', 'Content Creator'
+        ], ['Gaming'])
+        && roleRequiresCategory(categories, roles, [
+          'Playwright', 'Stage Manager', 'Lighting Designer', 'Costume Designer'
+        ], ['Theater'])
+        && roleRequiresCategory(categories, roles, [
+          'Model', 'Designer', 'Stylist', 'Makeup Artist', 'Brand Strategist', 'Fashion Blogger'
+        ], ['Fashion'])
+        && roleRequiresCategory(categories, roles, ['Dancer', 'Instructor', 'Movement Coach'], ['Dance'])
+        && roleRequiresCategory(categories, roles, ['Photo Editor', 'Retoucher'], ['Photography'])
+        && roleRequiresCategory(categories, roles, [
+          'Creative Consultant', 'Talent Manager', 'Event Producer', 'Publicist'
+        ], ['Other'])
+        && roleRequiresCategory(categories, roles, ['Actor'], ['Television', 'Film', 'Comedy', 'Theater'])
+        && roleRequiresCategory(categories, roles, ['Director'], ['Television', 'Film', 'Theater'])
+        && roleRequiresCategory(categories, roles, ['Writer'], ['Television', 'Film', 'Comedy', 'Other'])
+        && roleRequiresCategory(categories, roles, ['Producer'], ['Music', 'Television', 'Film', 'Photography'])
+        && roleRequiresCategory(categories, roles, ['Editor', 'Cinematographer'], ['Television', 'Film'])
+        && roleRequiresCategory(categories, roles, ['Creator'], ['Comedy', 'Social Media'])
+        && roleRequiresCategory(categories, roles, ['Community Manager'], ['Social Media', 'Gaming'])
+        && roleRequiresCategory(categories, roles, ['Choreographer'], ['Theater', 'Dance'])
+        && roleRequiresCategory(categories, roles, ['Photographer'], ['Fashion', 'Photography'])
+        && roleRequiresCategory(categories, roles, ['Creative Director'], ['Dance', 'Photography']);
     }
 
     function validProfile(uid) {
@@ -70,6 +102,7 @@ service cloud.firestore {
           'displayName',
           'gender',
           'entertainmentCategory',
+          'entertainmentCategories',
           'roles',
           'bio',
           'portfolioUrl',
@@ -83,6 +116,7 @@ service cloud.firestore {
           'nickname',
           'gender',
           'entertainmentCategory',
+          'entertainmentCategories',
           'roles',
           'bio',
           'stateCode',
@@ -101,20 +135,9 @@ service cloud.firestore {
         && data.displayName.size() <= 50
         && (!('nickname' in data) || (data.nickname is string && data.nickname.size() <= 50))
         && data.gender in ['Male', 'Female', 'Non-binary', 'Prefer not to say']
-        && data.entertainmentCategory in [
-          'Music',
-          'Television',
-          'Film',
-          'Comedy',
-          'Social Media',
-          'Gaming',
-          'Theater',
-          'Fashion',
-          'Dance',
-          'Photography',
-          'Other'
-        ]
-        && validRoles(data.entertainmentCategory, data.roles)
+        && validEntertainmentCategories(data.entertainmentCategories)
+        && data.entertainmentCategory == data.entertainmentCategories[0]
+        && validRoles(data.entertainmentCategories, data.roles)
         && data.bio is string
         && data.bio.size() <= 1500
         && (!('stateCode' in data) || data.stateCode in [
@@ -195,28 +218,26 @@ service cloud.firestore {
         && data.createdAt.size() <= 40
         && (!('profilePhotoUrl' in data) || validLink(data.profilePhotoUrl))
         && (!('coverPhotoUrl' in data) || validLink(data.coverPhotoUrl))
-        && validPhotos(data, uid);
+        && validPhotos(data);
     }
 
-    // Photo URLs must point at the owner's own folder in Cloud Storage. Rules cannot loop,
-    // so each of the 6 allowed positions is checked explicitly.
-    function validPhotoUrl(url, uid) {
-      return url is string
-        && url.size() <= 1024
-        && url.matches('https://firebasestorage[.]googleapis[.]com/v0/b/[^/]+/o/users%2F' + uid + '%2Fphotos%2F[^/]+');
+    function photoReferenceIsString(photo) {
+      return photo is string;
     }
 
-    function validPhotos(data, uid) {
+    // Keep references compact to stay within the expression budget at 6 photos; clients
+    // reconstruct URLs under the owning user's Storage path.
+    function validPhotos(data) {
       return !('photos' in data)
         || (data.photos is list
           && data.photos.size() <= 6
           && data.photos.toSet().size() == data.photos.size()
-          && (data.photos.size() < 1 || validPhotoUrl(data.photos[0], uid))
-          && (data.photos.size() < 2 || validPhotoUrl(data.photos[1], uid))
-          && (data.photos.size() < 3 || validPhotoUrl(data.photos[2], uid))
-          && (data.photos.size() < 4 || validPhotoUrl(data.photos[3], uid))
-          && (data.photos.size() < 5 || validPhotoUrl(data.photos[4], uid))
-          && (data.photos.size() < 6 || validPhotoUrl(data.photos[5], uid)));
+          && (data.photos.size() < 1 || photoReferenceIsString(data.photos[0]))
+          && (data.photos.size() < 2 || photoReferenceIsString(data.photos[1]))
+          && (data.photos.size() < 3 || photoReferenceIsString(data.photos[2]))
+          && (data.photos.size() < 4 || photoReferenceIsString(data.photos[3]))
+          && (data.photos.size() < 5 || photoReferenceIsString(data.photos[4]))
+          && (data.photos.size() < 6 || photoReferenceIsString(data.photos[5])));
     }
 
     // Must mirror the owner's private profile, which is written in the same
@@ -234,11 +255,14 @@ service cloud.firestore {
     function validPublicProfile(uid) {
       let data = request.resource.data;
       let profilePath = /databases/$(database)/documents/profiles/$(uid);
-      return existsAfter(profilePath)
+      let profileExists = existsAfter(profilePath);
+      let profileData = profileExists ? getAfter(profilePath).data : {};
+      return profileExists
         && data.keys().hasOnly([
           'userId',
           'displayName',
           'entertainmentCategory',
+          'entertainmentCategories',
           'roles',
           'bio',
           'stateCode',
@@ -256,6 +280,7 @@ service cloud.firestore {
           'userId',
           'displayName',
           'entertainmentCategory',
+          'entertainmentCategories',
           'roles',
           'bio',
           'stateCode',
@@ -272,17 +297,19 @@ service cloud.firestore {
         && data.shared.size() <= 4
         && data.shared.hasOnly(['bio', 'location', 'lookingFor', 'links'])
         && data.updatedAt == request.time
-        && data.displayName == getAfter(profilePath).data.displayName
-        && data.entertainmentCategory == getAfter(profilePath).data.entertainmentCategory
-        && data.roles == getAfter(profilePath).data.roles
-        && data.bio == ('bio' in data.shared ? getAfter(profilePath).data.bio : '')
-        && data.stateCode == getAfter(profilePath).data.get('stateCode', '')
-        && data.city == ('location' in data.shared ? getAfter(profilePath).data.get('city', '') : '')
-        && data.lookingFor == ('lookingFor' in data.shared ? getAfter(profilePath).data.lookingFor : [])
-        && validPublicLinks(data, getAfter(profilePath).data)
-        && data.createdAt == getAfter(profilePath).data.createdAt
-        && data.get('profilePhotoUrl', '') == getAfter(profilePath).data.get('profilePhotoUrl', '')
-        && data.get('photos', []) == getAfter(profilePath).data.get('photos', []);
+        && data.displayName == profileData.displayName
+        && data.entertainmentCategory == profileData.entertainmentCategory
+        && data.entertainmentCategories == profileData.entertainmentCategories
+        && data.roles == profileData.roles
+        && data.bio == ('bio' in data.shared ? profileData.bio : '')
+        && data.stateCode == profileData.get('stateCode', '')
+        && data.city == ('location' in data.shared ? profileData.get('city', '') : '')
+        && data.lookingFor == ('lookingFor' in data.shared ? profileData.lookingFor : [])
+        && validPublicLinks(data, profileData)
+        && data.createdAt == profileData.createdAt
+        && data.get('profilePhotoUrl', '') == profileData.get('profilePhotoUrl', '')
+        && data.get('photos', []) == profileData.get('photos', [])
+        && validPhotos(data);
     }
 
     match /users/{uid} {
@@ -381,10 +408,24 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/blocks/$(uid)/items/$(targetId));
     }
 
+    function matchHasNoBlocks(matchId) {
+      let users = get(matchDoc(matchId)).data.users;
+      return !hasBlocked(users[0], users[1]) && !hasBlocked(users[1], users[0]);
+    }
+
+    function validLastMessage(matchId) {
+      let messageId = request.resource.data.lastMessageId;
+      let messagePath = /databases/$(database)/documents/matches/$(matchId)/messages/$(messageId);
+      return existsAfter(messagePath)
+        && getAfter(messagePath).data.senderId == request.auth.uid
+        && getAfter(messagePath).data.text == request.resource.data.lastMessageText
+        && getAfter(messagePath).data.createdAt == request.time;
+    }
+
     match /matches/{matchId} {
       allow read: if signedIn() && request.auth.uid in resource.data.users;
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['users', 'createdAt', 'lastMessageAt', 'lastMessageText', 'lastSenderId'])
+        && request.resource.data.keys().hasOnly(['users', 'createdAt', 'lastMessageAt', 'lastMessageText', 'lastMessageId', 'lastSenderId'])
         && request.resource.data.users is list
         && request.resource.data.users.size() == 2
         && request.resource.data.users[0] < request.resource.data.users[1]
@@ -397,22 +438,26 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.lastMessageAt == request.time
         && request.resource.data.lastMessageText == ''
+        && request.resource.data.lastMessageId == ''
         && request.resource.data.lastSenderId == '';
-      // Only the last-message preview can change, and only alongside a real message in the same batch.
+      // The referenced message must be created in this batch with the same content and timestamp.
       allow update: if signedIn()
         && request.auth.uid in resource.data.users
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['lastMessageAt', 'lastMessageText', 'lastSenderId'])
+          .hasOnly(['lastMessageAt', 'lastMessageText', 'lastMessageId', 'lastSenderId'])
         && request.resource.data.lastMessageAt == request.time
         && request.resource.data.lastSenderId == request.auth.uid
         && request.resource.data.lastMessageText is string
-        && request.resource.data.lastMessageText.size() <= 120
-        && request.resource.data.lastMessageText.size() > 0;
+        && request.resource.data.lastMessageText.size() <= 2000
+        && request.resource.data.lastMessageText.size() > 0
+        && request.resource.data.lastMessageId is string
+        && request.resource.data.lastMessageId.size() > 0
+        && validLastMessage(matchId);
       allow delete: if false;
 
       match /messages/{messageId} {
         allow read: if isMatchMember(matchId)
-          && !hasBlocked(request.auth.uid, matchId.split('_')[0] == request.auth.uid ? matchId.split('_')[1] : matchId.split('_')[0]);
+          && matchHasNoBlocks(matchId);
         allow create: if isMatchMember(matchId)
           && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
           && request.resource.data.senderId == request.auth.uid

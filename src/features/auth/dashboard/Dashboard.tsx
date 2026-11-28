@@ -93,7 +93,7 @@ export default function Dashboard() {
             Discover creatives
           </button>
           <p style={{ margin: 0, opacity: 0.8 }}>
-            Members who choose to be visible appear in Discover. Matching and messaging are not available yet.
+            Find members in Discover. Mutual interest creates a match so you can start a conversation.
           </p>
           <LogoutButton onClick={handleLogout} />
           {logoutError ? <p role="alert">{logoutError}</p> : null}

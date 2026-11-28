@@ -5,6 +5,72 @@ export const MAX_INPUT_BYTES = 5 * 1024 * 1024;
 export const MAX_EDGE_PX = 1280;
 export const ALLOWED_INPUT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
+export type StoredPhotoReference = string;
+
+const photoIdPattern = /^[A-Za-z0-9_-]{8,64}\.(jpg|webp)$/;
+const photoTokenPattern = /^[A-Za-z0-9_-]{16,128}$/;
+const photoReferencePattern = /^([A-Za-z0-9_-]{8,64}\.(jpg|webp)):([A-Za-z0-9_-]{16,128})$/;
+
+export function photoReferenceFromUrl(url: string, userId: string, bucket: string): StoredPhotoReference {
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url);
+  } catch (error) {
+    throw new Error("A profile photo URL is invalid.", { cause: error });
+  }
+  if (parsedUrl.origin !== "https://firebasestorage.googleapis.com") {
+    throw new Error("Profile photos must be stored in Firebase Storage.");
+  }
+
+  const path = parsedUrl.pathname.match(/^\/v0\/b\/([^/]+)\/o\/(.+)$/);
+  if (!path || path[1] !== bucket) {
+    throw new Error("Profile photos must use this application's Storage bucket.");
+  }
+
+  let fullPath: string;
+  try {
+    fullPath = decodeURIComponent(path[2]);
+  } catch (error) {
+    throw new Error("A profile photo path is invalid.", { cause: error });
+  }
+  const prefix = `users/${userId}/photos/`;
+  const id = fullPath.startsWith(prefix) ? fullPath.slice(prefix.length) : "";
+  const token = parsedUrl.searchParams.get("token") ?? "";
+  if (!photoIdPattern.test(id) || !photoTokenPattern.test(token)) {
+    throw new Error("Profile photos must reference an uploaded photo in your own account.");
+  }
+  return `${id}:${token}`;
+}
+
+export function photoUrlFromReference(
+  value: unknown,
+  userId: string,
+  bucket: string,
+): string | undefined {
+  if (
+    typeof value !== "string"
+    || !bucket
+    || bucket.includes("/")
+  ) {
+    return undefined;
+  }
+
+  const reference = photoReferencePattern.exec(value);
+  if (!reference) return undefined;
+  const path = encodeURIComponent(`users/${userId}/photos/${reference[1]}`);
+  return `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${path}?alt=media&token=${encodeURIComponent(reference[3])}`;
+}
+
+export function normalizePhotoUrl(value: unknown, userId: string, bucket: string): string | undefined {
+  const storedUrl = photoUrlFromReference(value, userId, bucket);
+  if (storedUrl || typeof value !== "string") return storedUrl;
+  try {
+    return photoUrlFromReference(photoReferenceFromUrl(value, userId, bucket), userId, bucket);
+  } catch {
+    return undefined;
+  }
+}
+
 export function fitWithin(width: number, height: number, maxEdge: number) {
   const longest = Math.max(width, height);
   if (longest <= maxEdge) return { width, height };

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   entertainmentRoles,
+  rolesForCategories,
   type EntertainmentCategory,
 } from "../../../data/entertainmentRoles";
 import { usStates } from "../../../data/usStates";
@@ -26,13 +27,13 @@ import {
   PortfolioInput,
   SocialMediaInput,
 } from "../../../components/ui/Input";
-import { GenderSelect, CategorySelect } from "../../../components/ui/Select";
+import { GenderSelect } from "../../../components/ui/Select";
 import {
   CheckboxItem,
-  RoleCheckbox,
   LookingForCheckbox,
 } from "../../../components/ui/Checkbox";
 import { DEFAULT_SHARED_FIELDS, fetchPublicSettings } from "../../../services/publicProfiles";
+import "./profile-setup.css";
 
 const lookingForOptions: LookingForOption[] = [
   "Friends",
@@ -68,7 +69,7 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
   const navigate = useNavigate();
   const [nickname, setNickname] = useState("");
   const [gender, setGender] = useState<GenderOption>("Prefer not to say");
-  const [category, setCategory] = useState<EntertainmentCategory | "">("");
+  const [categories, setCategories] = useState<EntertainmentCategory[]>([]);
   const [roles, setRoles] = useState<string[]>([]);
   const [bio, setBio] = useState("");
   const [stateCode, setStateCode] = useState("");
@@ -95,10 +96,7 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
   const [profileLoadAttempt, setProfileLoadAttempt] = useState(0);
   const [existingProfile, setExistingProfile] = useState<UserProfile | null>(null);
 
-  const currentRoles = useMemo(
-    () => (category ? entertainmentRoles[category] : []),
-    [category],
-  );
+  const currentRoles = useMemo(() => rolesForCategories(categories), [categories]);
 
   const selectedState = useMemo(
     () => usStates.find((state) => state.isoCode === stateCode),
@@ -135,7 +133,13 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
         if (savedSettings) setShared(savedSettings.shared);
         setNickname(profile.nickname ?? profile.displayName ?? "");
         setGender(profile.gender);
-        setCategory(profile.entertainmentCategory ?? "");
+        setCategories(
+          profile.entertainmentCategories?.length
+            ? profile.entertainmentCategories
+            : profile.entertainmentCategory
+              ? [profile.entertainmentCategory]
+              : [],
+        );
         setRoles(profile.roles ?? []);
         setBio(profile.bio ?? "");
         setStateCode(profile.stateCode ?? "");
@@ -173,6 +177,15 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
     );
   };
 
+  const handleCategoryToggle = (category: EntertainmentCategory) => {
+    const next = categories.includes(category)
+      ? categories.filter((item) => item !== category)
+      : [...categories, category];
+    setCategories(next);
+    const availableRoles = new Set(rolesForCategories(next));
+    setRoles((current) => current.filter((role) => availableRoles.has(role)));
+  };
+
   const handleSocialChange = (key: SocialFieldKey, value: string) => {
     setSocialMedia((current) => ({ ...current, [key]: value }));
   };
@@ -196,8 +209,8 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
       return;
     }
 
-    if (!category) {
-      setMessage("Please select an entertainment category.");
+    if (!categories.length) {
+      setMessage("Please select at least one entertainment field.");
       return;
     }
     if (saving) return;
@@ -208,7 +221,8 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
       displayName: nickname || "",
       nickname: nickname || undefined,
       gender,
-      entertainmentCategory: category,
+      entertainmentCategory: categories[0],
+      entertainmentCategories: categories,
       roles,
       bio,
       location: [city.trim(), selectedState?.isoCode].filter(Boolean).join(", "),
@@ -240,12 +254,12 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
   };
 
   if (loadingProfile) {
-    return <div role="status" style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "#F5F4F2" }}>Loading profile…</div>;
+    return <div className="profile-setup-state" role="status">Loading profile…</div>;
   }
 
   if (editMode && !existingProfile) {
     return (
-      <div style={{ minHeight: "100vh", display: "grid", placeContent: "center", gap: 16, color: "#F5F4F2" }}>
+      <div className="profile-setup-state">
         <p role={profileLoadError ? "alert" : "status"}>
           {profileLoadError || message || "Your profile could not be loaded."}
         </p>
@@ -268,49 +282,21 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
   }
 
   return (
-    <div
-      style={{
-        minHeight: "100dvh",
-        background:
-          "linear-gradient(135deg, #050408 0%, #7727E9 45%, #F7326D 100%)",
-        padding: "max(16px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left))",
-        boxSizing: "border-box",
-        color: "#F5F4F2",
-      }}
-    >
-      <div
-        style={{
-          width: "100%",
-          maxWidth: 980,
-          margin: "0 auto",
-          padding: "clamp(16px, 5vw, 28px)",
-          boxSizing: "border-box",
-          borderRadius: 24,
-          background: "rgba(255,255,255,0.08)",
-          backdropFilter: "blur(18px)",
-          WebkitBackdropFilter: "blur(18px)",
-          border: "1px solid rgba(245,244,242,0.18)",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-            marginBottom: 24,
-          }}
-        >
-          <h1 style={{ margin: 0, fontSize: 34, fontWeight: 800 }}>
+    <div className="profile-setup-page">
+      <div className="profile-setup-card">
+        <header className="profile-setup-header">
+          <p className="profile-setup-eyebrow">THE SCENE / YOUR CREATIVE IDENTITY</p>
+          <h1>
             {editMode ? "Edit your profile" : "Create your profile"}
           </h1>
-          <p style={{ margin: 0, opacity: 0.9 }}>
+          <p>
             Add a nickname, select your entertainment path, and tell the
             community what you are looking for.
           </p>
-        </div>
+        </header>
 
-        <form onSubmit={handleSubmit}>
-          <section style={{ display: "grid", gap: 16, marginBottom: 18 }}>
+        <form className="profile-setup-form" onSubmit={handleSubmit}>
+          <section className="profile-setup-section profile-setup-fields profile-setup-identity">
             <NicknameInput
               label="Nickname (optional)"
               value={nickname}
@@ -328,49 +314,64 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
               value={gender}
               onChange={(value) => setGender(value as GenderOption)}
             />
-
-            <CategorySelect
-              value={category}
-              onChange={(value) => {
-                const selected = value as EntertainmentCategory | "";
-                setCategory(selected);
-                setRoles([]);
-              }}
-              categories={Object.keys(entertainmentRoles)}
-            />
+            <fieldset className="profile-category-picker">
+              <legend>Fields you work in</legend>
+              <p className="profile-setup-help">
+                Choose every field that fits. You can be a music artist and an actor, for example.
+              </p>
+              <div className="profile-category-grid">
+                {(Object.keys(entertainmentRoles) as EntertainmentCategory[]).map((category) => {
+                  const selected = categories.includes(category);
+                  return (
+                    <label
+                      key={category}
+                      className={`profile-choice${selected ? " profile-choice--selected" : ""}`}
+                    >
+                      <input
+                        type="checkbox"
+                        name="entertainment-categories"
+                        value={category}
+                        checked={selected}
+                        onChange={() => handleCategoryToggle(category)}
+                      />
+                      <span>{category}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
           </section>
 
-          <section style={{ marginBottom: 18 }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-                gap: 16,
-              }}
-            >
-              <h2 style={{ margin: 0, fontSize: 22 }}>Select roles</h2>
-              <span style={{ opacity: 0.88 }}>{roles.length} selected</span>
+          <section className="profile-setup-section">
+            <div className="profile-section-heading">
+              <h2>Choose your roles</h2>
+              <span>{roles.length} selected</span>
             </div>
-            <div style={{ marginTop: 14, display: "grid", gap: 12 }}>
-              {category ? (
+            <p className="profile-setup-help">Role options combine the fields you selected above.</p>
+            <div className="profile-role-grid">
+              {categories.length ? (
                 currentRoles.map((role) => (
-                  <RoleCheckbox
+                  <label
                     key={role}
-                    label={role}
-                    checked={roles.includes(role)}
-                    onChange={() => handleRoleToggle(role)}
-                  />
+                    className={`profile-choice${roles.includes(role) ? " profile-choice--selected" : ""}`}
+                  >
+                    <input
+                      type="checkbox"
+                      name="profile-roles"
+                      value={role}
+                      checked={roles.includes(role)}
+                      onChange={() => handleRoleToggle(role)}
+                    />
+                    <span>{role}</span>
+                  </label>
                 ))
               ) : (
-                <p style={{ margin: 0, opacity: 0.8 }}>
-                  Pick a category to see the role options.
-                </p>
+                <p className="profile-setup-help">Choose one or more fields to see relevant roles.</p>
               )}
             </div>
           </section>
 
-          <section style={{ display: "grid", gap: 16, marginBottom: 18 }}>
+          <section className="profile-setup-section profile-setup-fields profile-setup-details">
             <BioInput
               label="Bio (max 1500 characters)"
               value={bio}
@@ -381,35 +382,15 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
               maxLength={1500}
             />
 
-            <div
-              style={{
-                display: "grid",
-                gap: 16,
-                gridTemplateColumns: "repeat(auto-fit, minmax(min(240px, 100%), 1fr))",
-              }}
-            >
-              <div style={{ display: "grid", gap: 12 }}>
-                <label
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 6,
-                    fontWeight: 600,
-                  }}
-                >
+            <div className="profile-location-and-portfolio">
+              <div className="profile-location-fields">
+                <label className="profile-form-label">
                   State or territory
                   <select
                     value={stateCode}
                     onChange={(e) => {
                       setStateCode(e.target.value);
                       setCity("");
-                    }}
-                    style={{
-                      padding: 12,
-                      borderRadius: 10,
-                      border: "1px solid rgba(255,255,255,0.2)",
-                      background: "rgba(255,255,255,0.08)",
-                      color: "#fff",
                     }}
                   >
                     <option value="">Select State</option>
@@ -422,14 +403,7 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
                   </select>
                 </label>
 
-                <label
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 6,
-                    fontWeight: 600,
-                  }}
-                >
+                <label className="profile-form-label">
                   City
                   <input
                     type="text"
@@ -439,13 +413,6 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
                     maxLength={100}
                     placeholder="Enter a city"
                     aria-label="City"
-                    style={{
-                      padding: 12,
-                      borderRadius: 10,
-                      border: "1px solid rgba(255,255,255,0.2)",
-                      background: "rgba(255,255,255,0.08)",
-                      color: "#fff",
-                    }}
                   />
                 </label>
               </div>
@@ -460,9 +427,9 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
             </div>
           </section>
 
-          <section style={{ marginBottom: 18 }}>
-            <h2 style={{ margin: "0 0 12px 0", fontSize: 22 }}>Social media</h2>
-            <div style={{ display: "grid", gap: 14 }}>
+          <section className="profile-setup-section">
+            <h2>Social media</h2>
+            <div className="profile-social-grid">
               {socialFields.map(({ key, label, placeholder }) => (
                 <SocialMediaInput
                   key={key}
@@ -477,34 +444,34 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
             </div>
           </section>
 
-          <section style={{ marginBottom: 18 }}>
-            <h2 style={{ margin: "0 0 12px 0", fontSize: 22 }}>
-              What are you looking for?
-            </h2>
-            <div style={{ display: "grid", gap: 12 }}>
+          <section className="profile-setup-section">
+            <h2>What are you looking for?</h2>
+            <div className="profile-toggle-list">
               {lookingForOptions.map((option) => (
                 <LookingForCheckbox
                   key={option}
                   label={option}
                   checked={lookingFor.includes(option)}
                   onChange={() => handleLookingForToggle(option)}
+                  className="profile-setup-check"
                 />
               ))}
             </div>
           </section>
 
-          <section style={{ marginBottom: 18 }}>
-            <h2 style={{ margin: "0 0 12px 0", fontSize: 22 }}>Visibility</h2>
+          <section className="profile-setup-section">
+            <h2>Visibility</h2>
             <CheckboxItem
               name="discoverable-checkbox"
               label="Let other members find me in Discover"
               checked={discoverable}
               onChange={() => setDiscoverable((current) => !current)}
+              className="profile-setup-check"
             />
             {discoverable ? (
-              <div style={{ marginTop: 10 }}>
-                <p style={{ margin: "0 0 6px", fontSize: 14 }}>
-                  Always shown: nickname, category, roles, and state. Choose what else members can see:
+              <div className="profile-visibility-options">
+                <p>
+                  Always shown: nickname, fields, roles, and state. Choose what else members can see:
                 </p>
                 {shareOptions.map(({ field, label }) => (
                   <CheckboxItem
@@ -517,28 +484,22 @@ export default function CreateProfile({ editMode = false }: CreateProfileProps) 
                         current.includes(field) ? current.filter((item) => item !== field) : [...current, field],
                       )
                     }
+                    className="profile-setup-check"
                   />
                 ))}
               </div>
             ) : null}
-            <p style={{ margin: "8px 0 0", opacity: 0.8, fontSize: 14 }}>
+            <p className="profile-setup-help profile-privacy-note">
               Your email and gender always stay private. You can change this any time.
             </p>
           </section>
 
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 16,
-              flexWrap: "wrap",
-            }}
-          >
+          <div className="profile-setup-actions">
             <SubmitButton disabled={saving}>{saving ? "Saving..." : editMode ? "Save changes" : "Save profile"}</SubmitButton>
             {saving ? (
-              <span style={{ opacity: 0.9 }}>Saving profile...</span>
+              <span>Saving profile...</span>
             ) : null}
-            {message ? <span role="status" style={{ opacity: 0.85 }}>{message}</span> : null}
+            {message ? <span role="status">{message}</span> : null}
           </div>
         </form>
       </div>

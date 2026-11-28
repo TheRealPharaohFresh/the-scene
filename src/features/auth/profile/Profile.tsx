@@ -76,6 +76,11 @@ export default function ProfilePage({ profile: initialProfile }: Props) {
     return href ? [{ platform, href }] : [];
   });
   const portfolioUrl = safeExternalUrl(profile.portfolioUrl);
+  const categories = profile.entertainmentCategories?.length
+    ? profile.entertainmentCategories
+    : profile.entertainmentCategory
+      ? [profile.entertainmentCategory]
+      : [];
 
   return (
     <div
@@ -185,7 +190,7 @@ export default function ProfilePage({ profile: initialProfile }: Props) {
                   fontWeight: 700,
                 }}
               >
-                {profile.entertainmentCategory}
+                {categories.join(" · ")}
               </p>
             </div>
 
@@ -321,8 +326,8 @@ export default function ProfilePage({ profile: initialProfile }: Props) {
                   }}
                 >
                   <StatCard
-                    title="Category"
-                    value={profile.entertainmentCategory ?? "Not selected"}
+                    title="Fields"
+                    value={categories.join(" · ") || "Not selected"}
                   />
 
                   <StatCard

@@ -1,0 +1,42 @@
+.location-simulation {
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  padding: 32px 20px 60px;
+}
+
+.location-simulation__eyebrow {
+  color: var(--scene-pink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.location-simulation a {
+  color: var(--scene-violet);
+}
+
+.location-simulation__controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 16px;
+  align-items: end;
+  margin: 28px 0;
+}
+
+.location-simulation__sharing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+
+.location-simulation__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 20px;
+}
+
+.location-simulation__card {
+  position: relative;
+  height: 480px;
+}

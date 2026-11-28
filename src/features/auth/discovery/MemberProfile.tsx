@@ -123,7 +123,7 @@ export default function MemberProfile() {
               <div>
                 <h1 style={{ margin: 0, fontSize: 30 }}>{profile.displayName || "Creative member"}</h1>
                 <p style={{ margin: "4px 0 0", opacity: 0.85 }}>
-                  {profile.entertainmentCategory}
+                  {profile.entertainmentCategories.join(" · ")}
                   {location ? ` · ${location}` : ""}
                 </p>
               </div>

@@ -1,4 +1,7 @@
-import { entertainmentRoles } from "../../data/entertainmentRoles";
+import {
+  entertainmentRoles,
+  rolesForCategories,
+} from "../../data/entertainmentRoles";
 import { usStates } from "../../data/usStates";
 import type { UserProfile } from "../../types/profile";
 
@@ -45,17 +48,27 @@ export function validateUserProfile(profile: UserProfile, userId: string): strin
   if (!genderOptions.includes(profile.gender)) {
     return "Select a valid gender option.";
   }
-  const category = profile.entertainmentCategory;
-  if (!category || !Object.hasOwn(entertainmentRoles, category)) {
-    return "Select an entertainment category.";
+  const categories = profile.entertainmentCategories?.length
+    ? profile.entertainmentCategories
+    : profile.entertainmentCategory
+      ? [profile.entertainmentCategory]
+      : [];
+  if (
+    categories.length === 0 ||
+    categories.length > Object.keys(entertainmentRoles).length ||
+    new Set(categories).size !== categories.length ||
+    categories.some((category) => !Object.hasOwn(entertainmentRoles, category)) ||
+    (profile.entertainmentCategory && profile.entertainmentCategory !== categories[0])
+  ) {
+    return "Select one or more valid entertainment fields.";
   }
-  const validRoles: readonly string[] = entertainmentRoles[category];
+  const validRoles = rolesForCategories(categories);
   if (
     profile.roles.length > 20 ||
     new Set(profile.roles).size !== profile.roles.length ||
     profile.roles.some((role) => !validRoles.includes(role))
   ) {
-    return "Select valid roles for your entertainment category.";
+    return "Select valid roles for your entertainment fields.";
   }
   if (profile.bio.trim().length > 1500) {
     return "Bio must be 1,500 characters or fewer.";
